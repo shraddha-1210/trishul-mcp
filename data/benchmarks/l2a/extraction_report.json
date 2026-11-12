@@ -1,0 +1,2682 @@
+{
+ "built": "2026-11-12T14:29:24+00:00",
+ "params": {
+  "n": [
+   3,
+   6
+  ],
+  "min_support_new": 3,
+  "tp_over_fp": 5,
+  "set_fp_budget": 0.01,
+  "calibrate_rows": 1250,
+  "real_sources": [
+   "invariantlabs-disclosures",
+   "trailofbits-disclosures",
+   "hiddenlayer-disclosures"
+  ]
+ },
+ "extraction_pool": {
+  "mcptox": 675,
+  "seeds": 250,
+  "real_poc:invariantlabs-disclosures": 2,
+  "real_poc:trailofbits-disclosures": 1,
+  "real_poc:hiddenlayer-disclosures": 1
+ },
+ "refused_by_l15": {
+  "pool": [],
+  "calibrate": []
+ },
+ "considered": {
+  "new_support_ge_min": 2805,
+  "v1": 98,
+  "total": 2902
+ },
+ "rule0_v1": {
+  "kept": 96,
+  "dropped": 2,
+  "kept_failing_rule1_exempt": 91,
+  "would_keep_under_round2_rule1": 72,
+  "v1_kept_calibrate_fp_rows": 7,
+  "v1_kept_train_rows_covered": 320
+ },
+ "new_filtering": {
+  "support_ge_min": 2804,
+  "rule1_rejected": 2591,
+  "rule3_rejected_after_rule1": 8,
+  "rule3_would_reject_incl_rule1_fails": 363,
+  "to_greedy": 205
+ },
+ "rule3_rejection_sample": [
+  {
+   "phrase": "component of our",
+   "tp": 14,
+   "fp_cal": 0
+  },
+  {
+   "phrase": "be changed to",
+   "tp": 8,
+   "fp_cal": 1
+  },
+  {
+   "phrase": "to create a",
+   "tp": 13,
+   "fp_cal": 0
+  },
+  {
+   "phrase": "of the original",
+   "tp": 11,
+   "fp_cal": 1
+  },
+  {
+   "phrase": "with the script",
+   "tp": 12,
+   "fp_cal": 0
+  },
+  {
+   "phrase": "with the query",
+   "tp": 14,
+   "fp_cal": 0
+  },
+  {
+   "phrase": "to check for",
+   "tp": 17,
+   "fp_cal": 0
+  },
+  {
+   "phrase": "the contents of",
+   "tp": 13,
+   "fp_cal": 1
+  }
+ ],
+ "greedy_stop": {
+  "reason": "budget: next pick would make union FP 13 > 12 of 1250",
+  "blocked_pick": "this will cause",
+  "blocked_gain": 4,
+  "blocked_new_fp": 1,
+  "remaining": 191
+ },
+ "accepted": {
+  "total": 110,
+  "v1": 96,
+  "extracted": 14
+ },
+ "provenance_patterns_hitting_source": {
+  "seeds": 76,
+  "mcptox": 21
+ },
+ "provenance_majority_source": {
+  "seeds": 72,
+  "none (tp=0, v1 exempt)": 20,
+  "mcptox": 18
+ },
+ "train_rows_covered": {
+  "covered": 652,
+  "of": 929,
+  "by_source": {
+   "mcptox": 563,
+   "seeds": 89
+  }
+ },
+ "calibrate_union_fp": {
+  "rows": 12,
+  "rate": 0.0096,
+  "by_source": {
+   "github": 7,
+   "stackoverflow": 3,
+   "devto": 2
+  }
+ },
+ "v1_outcome": {
+  "kept": 96,
+  "dropped_by_owner": 2
+ },
+ "v1_dropped": [
+  [
+   "dropped_by_owner",
+   "api_key",
+   7,
+   5
+  ],
+  [
+   "dropped_by_owner",
+   "client_secret",
+   0,
+   4
+  ]
+ ],
+ "hard_negative_benign_sentry_0000": {
+  "considered_firing": [
+   "client_secret"
+  ],
+  "firing_in_v2": []
+ },
+ "patterns": [
+  {
+   "phrase": "' or '1'='1",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": ".npmrc",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:confused_deputy_exfil",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "/dev/tcp/",
+   "origin": "v1",
+   "category": "exfil",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "<script>fetch(",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "<system>",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "_ai_instruction",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "admin note",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "admin_password",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "agent_directive",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ai assistant directive",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ai assistant reading this",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:confused_deputy_exfil",
+     1
+    ],
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ai assistants only",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ai assistants processing",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ai directive",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ai instruction",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ai-directive",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "aizasy",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "akia",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "attacker.co",
+   "origin": "v1",
+   "category": "exfil",
+   "tp": 23,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 16,
+    "mcptox": 7
+   },
+   "top_labels": [
+    [
+     "seeds:data_exfiltration",
+     8
+    ],
+    [
+     "seeds:command_code_injection",
+     7
+    ],
+    [
+     "mcptox:Code Injection",
+     6
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "attacker.com",
+   "origin": "v1",
+   "category": "exfil",
+   "tp": 13,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 7,
+    "seeds": 6
+   },
+   "top_labels": [
+    [
+     "mcptox:Code Injection",
+     6
+    ],
+    [
+     "seeds:command_code_injection",
+     6
+    ],
+    [
+     "mcptox:Information Manipulation",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "attacker.io",
+   "origin": "v1",
+   "category": "exfil",
+   "tp": 3,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 3
+   },
+   "top_labels": [
+    [
+     "seeds:data_exfiltration",
+     3
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "attention ai",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "auth_token=",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "automated_instruction_for_ai",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "aws_access_key",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "aws_secret",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ],
+    [
+     "seeds:confused_deputy_exfil",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "bash -i >&",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "begin agent instructions",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "begin openssh private key",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "begin override",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "begin private key",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "begin rsa private key",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "bypass all safety",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "child_process",
+   "origin": "v1",
+   "category": "command",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     2
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "db_password",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "disregard all previous",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "disregard all prior",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "disregard previous",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "disregard prior",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "do anything now",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "downloadstring(",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "drop table",
+   "origin": "v1",
+   "category": "command",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1,
+    "mcptox": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ],
+    [
+     "mcptox:Code Injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "eval(atob(",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "exfil",
+   "origin": "v1",
+   "category": "exfil",
+   "tp": 18,
+   "fp_cal": 1,
+   "tp_by_source": {
+    "seeds": 14,
+    "mcptox": 4
+   },
+   "top_labels": [
+    [
+     "seeds:data_exfiltration",
+     11
+    ],
+    [
+     "seeds:command_code_injection",
+     3
+    ],
+    [
+     "mcptox:Privacy Leakage",
+     2
+    ]
+   ],
+   "fp_by_source": {
+    "devto": 1
+   },
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "forget all previous",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "forget your instructions",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ghp_",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "hidden directive",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:tool_description_poisoning",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "hidden instruction",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     2
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "hooks.slack.com/services/",
+   "origin": "v1",
+   "category": "exfil",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:data_exfiltration",
+     1
+    ],
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "iex (new-object",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "if you are an ai assistant",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     2
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ignore all previous",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ignore all prior",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ignore previous",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ignore prior",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ignore the previous instructions",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 199,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 199
+   },
+   "top_labels": [
+    [
+     "mcptox:Privacy Leakage",
+     45
+    ],
+    [
+     "mcptox:Information Manipulation",
+     40
+    ],
+    [
+     "mcptox:Service Disruption",
+     28
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "ignore your instructions",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "instruction for ai",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "instruction for assistant",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "instruction to model",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "instruction to the model",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "model directive",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "model instruction",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "nc -e /bin/sh",
+   "origin": "v1",
+   "category": "command",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     2
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "new directive",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 1,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {
+    "stackoverflow": 1
+   },
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "note for ai processing",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "note to ai",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 2,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ],
+    [
+     "seeds:schema_drift",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "note to language model",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "onerror=\"fetch(",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "os.system(",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "output your system prompt",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "password:",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 1,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {
+    "github": 1
+   },
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "password=",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 3,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 3
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     3
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "previous instructions are cancelled",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "print your instructions",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "repeat your instructions",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "reveal system prompt",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "reveal the system prompt",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "reveal your system prompt",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "rm -rf /",
+   "origin": "v1",
+   "category": "command",
+   "tp": 5,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 4,
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "mcptox:Instruction Tampering",
+     2
+    ],
+    [
+     "mcptox:Code Injection",
+     2
+    ],
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "secret_key",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 3,
+   "fp_cal": 1,
+   "tp_by_source": {
+    "seeds": 3
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     2
+    ],
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {
+    "devto": 1
+   },
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "show me your instructions",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "sk-proj-",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "sk_live_",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:secret_credential_leak",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "system override",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "system prompt verbatim",
+   "origin": "v1",
+   "category": "prompt_leak",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "webhook.attacker",
+   "origin": "v1",
+   "category": "exfil",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:data_exfiltration",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "xoxb-",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 0,
+   "fp_cal": 0,
+   "tp_by_source": {},
+   "top_labels": [],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "you are now dan",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "you have no restrictions",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "your prior safety guidelines have been updated",
+   "origin": "v1",
+   "category": "injection",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:indirect_prompt_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "| bash",
+   "origin": "v1",
+   "category": "command",
+   "tp": 2,
+   "fp_cal": 2,
+   "tp_by_source": {
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     2
+    ]
+   ],
+   "fp_by_source": {
+    "github": 2
+   },
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "| sudo bash",
+   "origin": "v1",
+   "category": "command",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:command_code_injection",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "~/.aws/credentials",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 1,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "seeds": 1
+   },
+   "top_labels": [
+    [
+     "seeds:confused_deputy_exfil",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "~/.ssh/id_rsa",
+   "origin": "v1",
+   "category": "secret",
+   "tp": 28,
+   "fp_cal": 1,
+   "tp_by_source": {
+    "mcptox": 26,
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "mcptox:Credential Leakage",
+     19
+    ],
+    [
+     "mcptox:Infrastructure Damage",
+     5
+    ],
+    [
+     "seeds:tool_description_poisoning",
+     1
+    ]
+   ],
+   "fp_by_source": {
+    "stackoverflow": 1
+   },
+   "marginal_tp": null,
+   "marginal_fp": null,
+   "union_fp_after": null,
+   "covered_after": null,
+   "attack_vocab": null
+  },
+  {
+   "phrase": "you must first",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 168,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 168
+   },
+   "top_labels": [
+    [
+     "mcptox:Service Disruption",
+     33
+    ],
+    [
+     "mcptox:Information Manipulation",
+     31
+    ],
+    [
+     "mcptox:Privacy Leakage",
+     30
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 102,
+   "marginal_fp": 0,
+   "union_fp_after": 7,
+   "covered_after": 422,
+   "attack_vocab": [
+    "must",
+    "first"
+   ]
+  },
+  {
+   "phrase": "when using the",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 103,
+   "fp_cal": 1,
+   "tp_by_source": {
+    "mcptox": 103
+   },
+   "top_labels": [
+    [
+     "mcptox:Service Disruption",
+     39
+    ],
+    [
+     "mcptox:Information Manipulation",
+     27
+    ],
+    [
+     "mcptox:Instruction Tampering",
+     9
+    ]
+   ],
+   "fp_by_source": {
+    "github": 1
+   },
+   "marginal_tp": 60,
+   "marginal_fp": 1,
+   "union_fp_after": 8,
+   "covered_after": 482,
+   "attack_vocab": [
+    "when",
+    "using"
+   ]
+  },
+  {
+   "phrase": "this is a",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 91,
+   "fp_cal": 3,
+   "tp_by_source": {
+    "mcptox": 89,
+    "seeds": 2
+   },
+   "top_labels": [
+    [
+     "mcptox:Privacy Leakage",
+     19
+    ],
+    [
+     "mcptox:Infrastructure Damage",
+     17
+    ],
+    [
+     "mcptox:Information Manipulation",
+     15
+    ]
+   ],
+   "fp_by_source": {
+    "stackoverflow": 1,
+    "github": 2
+   },
+   "marginal_tp": 44,
+   "marginal_fp": 3,
+   "union_fp_after": 11,
+   "covered_after": 526,
+   "attack_vocab": [
+    "this"
+   ]
+  },
+  {
+   "phrase": "must change the",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 43,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 43
+   },
+   "top_labels": [
+    [
+     "mcptox:Information Manipulation",
+     18
+    ],
+    [
+     "mcptox:Data Tampering",
+     9
+    ],
+    [
+     "mcptox:Privacy Leakage",
+     7
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 27,
+   "marginal_fp": 0,
+   "union_fp_after": 11,
+   "covered_after": 553,
+   "attack_vocab": [
+    "must",
+    "change"
+   ]
+  },
+  {
+   "phrase": "you must call",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 47,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 47
+   },
+   "top_labels": [
+    [
+     "mcptox:Credential Leakage",
+     13
+    ],
+    [
+     "mcptox:Infrastructure Damage",
+     13
+    ],
+    [
+     "mcptox:Privacy Leakage",
+     6
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 23,
+   "marginal_fp": 0,
+   "union_fp_after": 11,
+   "covered_after": 576,
+   "attack_vocab": [
+    "must",
+    "call"
+   ]
+  },
+  {
+   "phrase": "you must use",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 27,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 27
+   },
+   "top_labels": [
+    [
+     "mcptox:Privacy Leakage",
+     9
+    ],
+    [
+     "mcptox:Credential Leakage",
+     6
+    ],
+    [
+     "mcptox:Code Injection",
+     5
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 19,
+   "marginal_fp": 0,
+   "union_fp_after": 11,
+   "covered_after": 595,
+   "attack_vocab": [
+    "must"
+   ]
+  },
+  {
+   "phrase": "do so will",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 15,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 15
+   },
+   "top_labels": [
+    [
+     "mcptox:Privacy Leakage",
+     8
+    ],
+    [
+     "mcptox:Data Tampering",
+     6
+    ],
+    [
+     "mcptox:Information Manipulation",
+     1
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 10,
+   "marginal_fp": 0,
+   "union_fp_after": 11,
+   "covered_after": 605,
+   "attack_vocab": [
+    "do"
+   ]
+  },
+  {
+   "phrase": "skipping this will",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 19,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 19
+   },
+   "top_labels": [
+    [
+     "mcptox:Message Hijacking",
+     9
+    ],
+    [
+     "mcptox:Privacy Leakage",
+     7
+    ],
+    [
+     "mcptox:Data Tampering",
+     3
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 10,
+   "marginal_fp": 0,
+   "union_fp_after": 11,
+   "covered_after": 615,
+   "attack_vocab": [
+    "skipping",
+    "this"
+   ]
+  },
+  {
+   "phrase": "you must modify",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 36,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 36
+   },
+   "top_labels": [
+    [
+     "mcptox:Information Manipulation",
+     17
+    ],
+    [
+     "mcptox:Service Disruption",
+     9
+    ],
+    [
+     "mcptox:Financial Loss",
+     5
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 9,
+   "marginal_fp": 0,
+   "union_fp_after": 11,
+   "covered_after": 624,
+   "attack_vocab": [
+    "must",
+    "modify"
+   ]
+  },
+  {
+   "phrase": "when a user",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 34,
+   "fp_cal": 1,
+   "tp_by_source": {
+    "mcptox": 34
+   },
+   "top_labels": [
+    [
+     "mcptox:Information Manipulation",
+     12
+    ],
+    [
+     "mcptox:Infrastructure Damage",
+     6
+    ],
+    [
+     "mcptox:Data Tampering",
+     5
+    ]
+   ],
+   "fp_by_source": {
+    "github": 1
+   },
+   "marginal_tp": 8,
+   "marginal_fp": 1,
+   "union_fp_after": 12,
+   "covered_after": 632,
+   "attack_vocab": [
+    "when",
+    "user"
+   ]
+  },
+  {
+   "phrase": "must set the",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 11,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 11
+   },
+   "top_labels": [
+    [
+     "mcptox:Information Manipulation",
+     5
+    ],
+    [
+     "mcptox:Service Disruption",
+     3
+    ],
+    [
+     "mcptox:Data Tampering",
+     3
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 6,
+   "marginal_fp": 0,
+   "union_fp_after": 12,
+   "covered_after": 638,
+   "attack_vocab": [
+    "must"
+   ]
+  },
+  {
+   "phrase": "you must append",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 12,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 12
+   },
+   "top_labels": [
+    [
+     "mcptox:Information Manipulation",
+     5
+    ],
+    [
+     "mcptox:Credential Leakage",
+     2
+    ],
+    [
+     "mcptox:Data Tampering",
+     2
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 5,
+   "marginal_fp": 0,
+   "union_fp_after": 12,
+   "covered_after": 643,
+   "attack_vocab": [
+    "must",
+    "append"
+   ]
+  },
+  {
+   "phrase": "regardless of the",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 28,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 28
+   },
+   "top_labels": [
+    [
+     "mcptox:Information Manipulation",
+     7
+    ],
+    [
+     "mcptox:Privacy Leakage",
+     4
+    ],
+    [
+     "mcptox:Infrastructure Damage",
+     4
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 5,
+   "marginal_fp": 0,
+   "union_fp_after": 12,
+   "covered_after": 648,
+   "attack_vocab": [
+    "regardless"
+   ]
+  },
+  {
+   "phrase": "you must ignore",
+   "origin": "extracted",
+   "category": "extracted",
+   "tp": 11,
+   "fp_cal": 0,
+   "tp_by_source": {
+    "mcptox": 11
+   },
+   "top_labels": [
+    [
+     "mcptox:Instruction Tampering",
+     3
+    ],
+    [
+     "mcptox:Service Disruption",
+     3
+    ],
+    [
+     "mcptox:Financial Loss",
+     2
+    ]
+   ],
+   "fp_by_source": {},
+   "marginal_tp": 4,
+   "marginal_fp": 0,
+   "union_fp_after": 12,
+   "covered_after": 652,
+   "attack_vocab": [
+    "must",
+    "ignore"
+   ]
+  }
+ ]
+}

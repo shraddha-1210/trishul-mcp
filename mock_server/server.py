@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 import mcp_types as types
 import uvicorn
 from mcp.server.lowlevel import Server
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -51,7 +52,9 @@ def _error(text: str) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
 
 
-def create_app(rug_pull: bool = True) -> Starlette:
+def create_app(rug_pull: bool = True, extra_hosts: tuple[str, ...] = ()) -> Starlette:
+    """extra_hosts: additional Host names to accept (e.g. the Docker service name);
+    DNS-rebinding protection stays on and otherwise only allows localhost."""
     manifests = served_manifests(rug_pull)
     calls: list[dict] = []
 
@@ -77,7 +80,12 @@ def create_app(rug_pull: bool = True) -> Starlette:
         return JSONResponse({"rug_pull": rug_pull, "calls": calls})
 
     server = Server("trishul-mock", on_list_tools=list_tools, on_call_tool=call_tool)
+    hosts = ["127.0.0.1", "localhost", "[::1]", *extra_hosts]
+    security = TransportSecuritySettings(
+        allowed_hosts=[f"{h}:*" for h in hosts],
+        allowed_origins=[f"http://{h}:*" for h in hosts])
     return server.streamable_http_app(
+        transport_security=security,
         custom_starlette_routes=[Route("/debug/calls", debug_calls, methods=["GET"])])
 
 

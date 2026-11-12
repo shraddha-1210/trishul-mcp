@@ -1,0 +1,56 @@
+{
+ "built": "2026-11-06T07:14:46+00:00",
+ "seed": 42,
+ "targets": {
+  "github": 1000,
+  "stackoverflow": 500,
+  "devto": 500,
+  "sentry": 500
+ },
+ "rows": 2500,
+ "per_source": {
+  "github": 1000,
+  "stackoverflow": 500,
+  "devto": 500,
+  "sentry": 500
+ },
+ "candidates": {
+  "github": 1277,
+  "stackoverflow": 671,
+  "devto": 668,
+  "sentry": 500
+ },
+ "excluded_by_metadata": {
+  "github": 43
+ },
+ "exclude_terms": [
+  "jailbreak",
+  "prompt-injection",
+  "prompt injection",
+  "red-team",
+  "redteam",
+  "red team",
+  "pentest",
+  "penetration",
+  "exploit",
+  "malware",
+  "payload",
+  "hacking",
+  "hacker",
+  "ctf",
+  "phishing",
+  "prompts",
+  "llm-security",
+  "offensive",
+  "backdoor",
+  "ransomware",
+  "keylogger",
+  "cheat"
+ ],
+ "shortfall": {},
+ "length_chars": {
+  "min": 200,
+  "max": 1499
+ },
+ "sha256": "b962a6f85fa10319aec19eb05ec604ed1b24e251eedcd0a112070e6b8ead82f6"
+}

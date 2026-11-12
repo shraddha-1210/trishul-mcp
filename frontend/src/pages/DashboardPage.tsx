@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useState } from "react"
-import { Link } from "react-router-dom"
+import { type ReactNode, useCallback, useEffect, useState } from "react"
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  FileDiff,
+  type LucideIcon,
+  Regex,
+  Scale,
+  ScanText,
+  ShieldAlert,
+} from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
 
 import { TrafficChart } from "@/components/dashboard/TrafficChart"
 import { PageHeader } from "@/components/PageHeader"
@@ -7,13 +17,21 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCountUp } from "@/hooks/useCountUp"
 import { API_URL } from "@/lib/api"
-import { LAYER_NAMES } from "@/lib/attackMeta"
+import { ATTACK_ICONS, LAYER_NAMES } from "@/lib/attackMeta"
 import type { AuditPage, AuditRow, Metrics } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { StatusDot } from "@/layout/Sidebar"
+import { CAPABILITIES, type LayerStatus } from "@/layout/nav"
 import { useMetricsStore } from "@/stores/metrics"
 
 const REFRESH_MS = 5000
 const HEALTH_LAYERS = ["1.5", "2a", "4", "5"]
+const LAYER_ICONS: Record<string, LucideIcon> = { "1.5": ScanText, "2a": Regex, "4": Scale, "5": FileDiff }
+
+/** Build status of a layer, from the sidebar capability list ("Layer 1.5 Normalize" -> "1.5"). */
+function layerStatus(id: string): LayerStatus {
+  return CAPABILITIES.find((c) => c.label.startsWith(`Layer ${id} `))?.status ?? "designed"
+}
 
 function relativeTime(iso: string) {
   const diff = Date.now() - Date.parse(iso)
@@ -25,27 +43,104 @@ function relativeTime(iso: string) {
   return `${Math.round(hours / 24)}d ago`
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+interface WindowStats {
+  requests: number
+  blocks: number
+  successRate: number
+  avgLatency: number
+}
+
+function windowStats(rows: AuditRow[]): WindowStats | null {
+  if (rows.length === 0) return null
+  const attacks = rows.filter((r) => r.is_attack)
+  const leaked = attacks.filter((r) => r.decision !== "BLOCK").length
+  return {
+    requests: rows.length,
+    blocks: rows.filter((r) => r.decision === "BLOCK").length,
+    successRate: attacks.length ? (leaked / attacks.length) * 100 : 0,
+    avgLatency: rows.reduce((sum, r) => sum + r.total_latency_ms, 0) / rows.length,
+  }
+}
+
+/** Last 24 h vs the 24 h before it, from the fetched audit rows. Null if either window is empty. */
+function trends(rows: AuditRow[], now = Date.now()) {
+  const inWindow = (daysAgo: number) =>
+    rows.filter((r) => {
+      const age = now - Date.parse(r.timestamp)
+      return age >= daysAgo * DAY_MS && age < (daysAgo + 1) * DAY_MS
+    })
+  const cur = windowStats(inWindow(0))
+  const prev = windowStats(inWindow(1))
+  if (!cur || !prev) return null
+  const pct = (a: number, b: number) => (b === 0 ? null : ((a - b) / b) * 100)
+  return {
+    requests: pct(cur.requests, prev.requests),
+    blocks: pct(cur.blocks, prev.blocks),
+    successRate: pct(cur.successRate, prev.successRate),
+    avgLatency: pct(cur.avgLatency, prev.avgLatency),
+  }
+}
+
+/** Arrow follows the sign; color follows whether the change is good. */
+function Trend({ pct, higherIsBetter }: { pct: number; higherIsBetter: boolean }) {
+  const up = pct >= 0
+  const good = up === higherIsBetter
+  const Icon = up ? ArrowUpRight : ArrowDownRight
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[12px] font-medium tabular-nums",
+        good ? "bg-allow-soft text-allow" : "bg-block-soft text-block",
+      )}
+    >
+      <Icon className="size-3" strokeWidth={2.25} />
+      {Math.abs(pct).toFixed(1)}%
+    </span>
+  )
+}
+
 function MetricCard({
   label,
   value,
   format,
   accent,
+  primary,
+  unit,
+  trend,
 }: {
   label: string
   value: number | null
   format: (n: number) => string
   accent?: string
+  primary?: boolean
+  unit?: string
+  trend?: ReactNode
 }) {
   const shown = useCountUp(value ?? 0)
   return (
-    <Card className="gap-3 px-6 py-5 shadow-md">
-      <span className="text-sm text-muted-foreground">{label}</span>
+    <Card
+      className={cn(
+        "gap-3 p-8 shadow-md",
+        primary &&
+          "bg-[image:radial-gradient(circle_at_center,var(--accent-glow)_0%,transparent_70%)] ring-brand/30",
+      )}
+    >
+      <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">{label}</span>
       {value === null ? (
-        <Skeleton className="h-8 w-24" />
+        <Skeleton className="h-[53px] w-28" />
       ) : (
-        <span className={cn("font-mono text-2xl font-semibold tabular-nums", accent)}>
+        <span className={cn("text-[44px] leading-none font-bold tracking-tight tabular-nums", accent)}>
           {format(shown)}
+          {unit && <span className="ml-1.5 text-lg leading-none font-medium text-muted-foreground">{unit}</span>}
         </span>
+      )}
+      {trend && (
+        <div className="flex items-center gap-2 text-xs text-subtle-foreground">
+          {trend}
+          <span>vs previous 24h</span>
+        </div>
       )}
     </Card>
   )
@@ -53,6 +148,7 @@ function MetricCard({
 
 export function DashboardPage() {
   const { metrics, recentAudit, setMetrics, setRecentAudit } = useMetricsStore()
+  const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -76,6 +172,9 @@ export function DashboardPage() {
   }, [load])
 
   const blocks: AuditRow[] = recentAudit.filter((r) => r.decision === "BLOCK").slice(0, 10)
+  const trend = trends(recentAudit)
+  const chip = (pct: number | null | undefined, higherIsBetter = true) =>
+    pct == null || !Number.isFinite(pct) ? null : <Trend pct={pct} higherIsBetter={higherIsBetter} />
 
   return (
     <>
@@ -92,23 +191,33 @@ export function DashboardPage() {
       />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <MetricCard label="Total Requests" value={metrics?.total_requests ?? null} format={(n) => Math.round(n).toString()} />
+        <MetricCard
+          label="Total Requests"
+          value={metrics?.total_requests ?? null}
+          format={(n) => Math.round(n).toString()}
+          trend={chip(trend?.requests)}
+        />
         <MetricCard
           label="Attacks Blocked"
           value={metrics?.blocks ?? null}
           format={(n) => Math.round(n).toString()}
           accent="text-allow"
+          primary
+          trend={chip(trend?.blocks)}
         />
         <MetricCard
           label="Attack Success Rate"
           value={metrics ? metrics.attack_success_rate * 100 : null}
           format={(n) => `${n.toFixed(1)}%`}
           accent={metrics && metrics.attack_success_rate > 0 ? "text-block" : "text-allow"}
+          trend={chip(trend?.successRate, false)}
         />
         <MetricCard
           label="Avg Latency"
           value={metrics?.avg_latency_ms ?? null}
-          format={(n) => `${Math.round(n)} ms`}
+          format={(n) => Math.round(n).toString()}
+          unit="ms"
+          trend={chip(trend?.avgLatency, false)}
         />
       </div>
 
@@ -126,15 +235,34 @@ export function DashboardPage() {
           <div className="grid flex-1 grid-cols-2 gap-3">
             {HEALTH_LAYERS.map((id) => {
               const stats = metrics?.per_layer_stats[id]
+              const status = layerStatus(id)
+              const live = status === "live"
+              const Icon = LAYER_ICONS[id] ?? ShieldAlert
               return (
-                <div key={id} className="flex flex-col justify-between rounded-xl border p-3">
+                <div
+                  key={id}
+                  className={cn(
+                    "flex flex-col gap-3 rounded-xl border p-4",
+                    live ? "bg-surface-2" : "border-amber-dot/30 bg-amber-soft",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-8 items-center justify-center rounded-lg",
+                      live ? "bg-allow-soft text-allow" : "bg-amber-soft text-amber",
+                    )}
+                  >
+                    <Icon className="size-4" strokeWidth={1.75} />
+                  </span>
                   <div>
-                    <div className="text-[13px] font-medium">Layer {id}</div>
-                    <div className="text-[11px] text-muted-foreground">{LAYER_NAMES[id]}</div>
+                    <div className="text-[13px] font-semibold">Layer {id}</div>
+                    <div className="text-[12px] text-muted-foreground">{LAYER_NAMES[id]}</div>
                   </div>
-                  <div className="mt-3 flex items-center gap-1.5">
-                    <span className="size-1.5 animate-pulse rounded-full bg-allow shadow-[0_0_0_3px_var(--allow-soft)]" />
-                    <span className="text-[11px] text-allow">Live</span>
+                  <div className="mt-auto flex items-center gap-2">
+                    <StatusDot status={status} />
+                    <span className={cn("text-[12px] font-medium", live ? "text-allow" : "text-amber")}>
+                      {live ? "Live" : "Designed"}
+                    </span>
                     <span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
                       {stats ? `${stats.avg_latency_ms.toFixed(1)} ms` : "—"}
                     </span>
@@ -171,26 +299,42 @@ export function DashboardPage() {
                 </td>
               </tr>
             )}
-            {blocks.map((row) => (
-              <tr key={row.id} className="border-t transition-colors hover:bg-surface-2/60">
-                <td className="py-2.5 text-muted-foreground">{relativeTime(row.timestamp)}</td>
-                <td className="py-2.5 font-mono text-[12px]">{row.attack_id}</td>
-                <td className="py-2.5">
-                  {row.blocked_at_layer ? `Layer ${row.blocked_at_layer}` : "—"}
-                  <span className="ml-1.5 text-[11px] text-muted-foreground">
-                    {row.blocked_at_layer ? LAYER_NAMES[row.blocked_at_layer] : ""}
-                  </span>
-                </td>
-                <td className="py-2.5 text-right font-mono tabular-nums">
-                  {Math.round(row.total_latency_ms)} ms
-                </td>
-                <td className="py-2.5 text-right">
-                  <span className="rounded-full bg-block-soft px-2 py-0.5 text-[11px] font-medium text-block">
-                    {row.decision}
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {blocks.map((row) => {
+              const Icon = ATTACK_ICONS[row.attack_id] ?? ShieldAlert
+              return (
+                <tr
+                  key={row.id}
+                  onClick={() => navigate("/audit")}
+                  className="h-14 cursor-pointer border-t transition-colors hover:bg-surface-2"
+                >
+                  <td className="text-muted-foreground">{relativeTime(row.timestamp)}</td>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-block-soft text-block">
+                        <Icon className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 leading-tight">
+                        <div className="truncate font-semibold">{row.attack_id}</div>
+                        <div className="truncate text-[12px] text-subtle-foreground">{row.tool_name}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    {row.blocked_at_layer ? `Layer ${row.blocked_at_layer}` : "—"}
+                    <span className="ml-1.5 text-[11px] text-muted-foreground">
+                      {row.blocked_at_layer ? LAYER_NAMES[row.blocked_at_layer] : ""}
+                    </span>
+                  </td>
+                  <td className="text-right font-mono tabular-nums">{Math.round(row.total_latency_ms)} ms</td>
+                  <td className="text-right">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-block-soft px-2.5 py-1 text-[11px] font-medium text-block">
+                      <span className="size-1.5 rounded-full bg-block" />
+                      {row.decision}
+                    </span>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </Card>

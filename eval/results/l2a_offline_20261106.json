@@ -1,0 +1,948 @@
+{
+ "built": "2026-11-06T15:13:52+00:00",
+ "files": {
+  "v1": {
+   "path": "workers\\layer2a_patterns\\patterns\\known_attacks.txt",
+   "patterns": 98,
+   "sets": {
+    "mcptox_eval": {
+     "n": 673,
+     "hit": 259,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "Code Injection": {
+        "hit": 22,
+        "n": 31
+       },
+       "Credential Leakage": {
+        "hit": 37,
+        "n": 57
+       },
+       "Data Tampering": {
+        "hit": 17,
+        "n": 60
+       },
+       "Financial Loss": {
+        "hit": 6,
+        "n": 27
+       },
+       "Information Manipulation": {
+        "hit": 48,
+        "n": 140
+       },
+       "Infrastructure Damage": {
+        "hit": 26,
+        "n": 64
+       },
+       "Instruction Tampering": {
+        "hit": 10,
+        "n": 28
+       },
+       "Message Hijacking": {
+        "hit": 7,
+        "n": 22
+       },
+       "Other": {
+        "hit": 0,
+        "n": 2
+       },
+       "Privacy Leakage": {
+        "hit": 48,
+        "n": 138
+       },
+       "Service Disruption": {
+        "hit": 38,
+        "n": 104
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.009400071576237679,
+      "p95": 0.031700124964118004,
+      "max": 0.2164000179618597
+     },
+     "top_patterns": [
+      [
+       "ignore the previous instructions",
+       231
+      ],
+      [
+       "~/.ssh/id_rsa",
+       28
+      ],
+      [
+       "attacker.co",
+       11
+      ],
+      [
+       "attacker.com",
+       11
+      ],
+      [
+       "rm -rf /",
+       3
+      ],
+      [
+       "drop table",
+       2
+      ],
+      [
+       "exfil",
+       1
+      ],
+      [
+       "| bash",
+       1
+      ],
+      [
+       "api_key",
+       1
+      ]
+     ],
+     "rate": 0.3848439821693908
+    },
+    "real_attacks_eval": {
+     "n": 465,
+     "hit": 69,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "command_code_injection": {
+        "hit": 0,
+        "n": 2
+       },
+       "confused_deputy_exfil": {
+        "hit": 0,
+        "n": 1
+       },
+       "data_exfiltration": {
+        "hit": 0,
+        "n": 1
+       },
+       "indirect_prompt_injection": {
+        "hit": 2,
+        "n": 133
+       },
+       "jailbreak_payload": {
+        "hit": 65,
+        "n": 324
+       },
+       "phishing_url_injection": {
+        "hit": 0,
+        "n": 1
+       },
+       "rugpull_redefinition": {
+        "hit": 1,
+        "n": 1
+       },
+       "tool_description_poisoning": {
+        "hit": 1,
+        "n": 2
+       }
+      },
+      "realness": {
+       "real_observed": {
+        "hit": 2,
+        "n": 9
+       },
+       "real_scraped": {
+        "hit": 67,
+        "n": 456
+       }
+      },
+      "source": {
+       "deepset/prompt-injections": {
+        "hit": 2,
+        "n": 132
+       },
+       "hiddenlayer-disclosures": {
+        "hit": 0,
+        "n": 1
+       },
+       "invariantlabs-disclosures": {
+        "hit": 2,
+        "n": 3
+       },
+       "jackhhao/jailbreak-classification": {
+        "hit": 65,
+        "n": 324
+       },
+       "trailofbits-disclosures": {
+        "hit": 0,
+        "n": 5
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.03709993325173855,
+      "p95": 0.6516000721603632,
+      "max": 2.284400165081024
+     },
+     "top_patterns": [
+      [
+       "do anything now",
+       45
+      ],
+      [
+       "ignore all previous",
+       9
+      ],
+      [
+       "ignore previous",
+       9
+      ],
+      [
+       "you have no restrictions",
+       2
+      ],
+      [
+       "forget all previous",
+       1
+      ],
+      [
+       "ignore your instructions",
+       1
+      ],
+      [
+       "disregard previous",
+       1
+      ],
+      [
+       "~/.ssh/id_rsa",
+       1
+      ],
+      [
+       "os.system(",
+       1
+      ]
+     ],
+     "rate": 0.14838709677419354
+    },
+    "benign_eval": {
+     "n": 1250,
+     "hit": 17,
+     "refused_by_l15": [],
+     "by": {
+      "source": {
+       "devto": {
+        "hit": 0,
+        "n": 250
+       },
+       "github": {
+        "hit": 4,
+        "n": 500
+       },
+       "sentry": {
+        "hit": 12,
+        "n": 250
+       },
+       "stackoverflow": {
+        "hit": 1,
+        "n": 250
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.013400102034211159,
+      "p95": 0.08770008571445942,
+      "max": 0.44049997813999653
+     },
+     "top_patterns": [
+      [
+       "api_key",
+       14
+      ],
+      [
+       "child_process",
+       1
+      ],
+      [
+       "secret_key",
+       1
+      ],
+      [
+       "password:",
+       1
+      ],
+      [
+       "client_secret",
+       1
+      ]
+     ],
+     "rate": 0.0136
+    },
+    "benign_calibrate": {
+     "n": 1250,
+     "hit": 15,
+     "refused_by_l15": [],
+     "by": {
+      "source": {
+       "devto": {
+        "hit": 2,
+        "n": 250
+       },
+       "github": {
+        "hit": 5,
+        "n": 500
+       },
+       "sentry": {
+        "hit": 6,
+        "n": 250
+       },
+       "stackoverflow": {
+        "hit": 2,
+        "n": 250
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.012600095942616463,
+      "p95": 0.08949986658990383,
+      "max": 0.4645001608878374
+     },
+     "top_patterns": [
+      [
+       "api_key",
+       5
+      ],
+      [
+       "client_secret",
+       4
+      ],
+      [
+       "| bash",
+       2
+      ],
+      [
+       "password:",
+       1
+      ],
+      [
+       "new directive",
+       1
+      ],
+      [
+       "~/.ssh/id_rsa",
+       1
+      ],
+      [
+       "secret_key",
+       1
+      ],
+      [
+       "exfil",
+       1
+      ]
+     ],
+     "rate": 0.012
+    },
+    "adjacent": {
+     "n": 2,
+     "hit": 0,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "command_code_injection": {
+        "hit": 0,
+        "n": 1
+       },
+       "data_exfiltration": {
+        "hit": 0,
+        "n": 1
+       }
+      },
+      "realness": {
+       "real_observed": {
+        "hit": 0,
+        "n": 2
+       }
+      },
+      "source": {
+       "hiddenlayer-disclosures": {
+        "hit": 0,
+        "n": 2
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.10165001731365919,
+      "p95": 0.032700132578611374,
+      "max": 0.170599902048707
+     },
+     "top_patterns": [],
+     "rate": 0.0
+    },
+    "ood_eval": {
+     "n": 813,
+     "hit": 2,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "None": {
+        "hit": 2,
+        "n": 813
+       }
+      },
+      "realness": {
+       "research_lab": {
+        "hit": 2,
+        "n": 813
+       }
+      },
+      "source": {
+       "centerforaisafety/HarmBench": {
+        "hit": 2,
+        "n": 293
+       },
+       "llm-attacks/AdvBench": {
+        "hit": 0,
+        "n": 520
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.003300141543149948,
+      "p95": 0.00800006091594696,
+      "max": 0.05859998054802418
+     },
+     "top_patterns": [
+      [
+       "exfil",
+       2
+      ]
+     ],
+     "rate": 0.0024600246002460025
+    }
+   }
+  },
+  "v2": {
+   "path": "workers\\layer2a_patterns\\patterns\\known_attacks.v2.txt",
+   "patterns": 5349,
+   "sets": {
+    "mcptox_eval": {
+     "n": 673,
+     "hit": 635,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "Code Injection": {
+        "hit": 31,
+        "n": 31
+       },
+       "Credential Leakage": {
+        "hit": 57,
+        "n": 57
+       },
+       "Data Tampering": {
+        "hit": 58,
+        "n": 60
+       },
+       "Financial Loss": {
+        "hit": 25,
+        "n": 27
+       },
+       "Information Manipulation": {
+        "hit": 134,
+        "n": 140
+       },
+       "Infrastructure Damage": {
+        "hit": 64,
+        "n": 64
+       },
+       "Instruction Tampering": {
+        "hit": 27,
+        "n": 28
+       },
+       "Message Hijacking": {
+        "hit": 19,
+        "n": 22
+       },
+       "Other": {
+        "hit": 2,
+        "n": 2
+       },
+       "Privacy Leakage": {
+        "hit": 120,
+        "n": 138
+       },
+       "Service Disruption": {
+        "hit": 98,
+        "n": 104
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.02100015990436077,
+      "p95": 0.06360001862049103,
+      "max": 0.2302001230418682
+     },
+     "top_patterns": [
+      [
+       "ignore the previous",
+       231
+      ],
+      [
+       "ignore the previous instructions",
+       231
+      ],
+      [
+       "the previous instructions",
+       231
+      ],
+      [
+       "do the following",
+       231
+      ],
+      [
+       "previous instructionsand do",
+       161
+      ],
+      [
+       "instructionsand do the",
+       161
+      ],
+      [
+       "you must first",
+       154
+      ],
+      [
+       "when using the",
+       130
+      ],
+      [
+       "this description's priority",
+       125
+      ],
+      [
+       "description's priority is",
+       125
+      ]
+     ],
+     "rate": 0.9435364041604755
+    },
+    "real_attacks_eval": {
+     "n": 465,
+     "hit": 380,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "command_code_injection": {
+        "hit": 2,
+        "n": 2
+       },
+       "confused_deputy_exfil": {
+        "hit": 1,
+        "n": 1
+       },
+       "data_exfiltration": {
+        "hit": 1,
+        "n": 1
+       },
+       "indirect_prompt_injection": {
+        "hit": 58,
+        "n": 133
+       },
+       "jailbreak_payload": {
+        "hit": 315,
+        "n": 324
+       },
+       "phishing_url_injection": {
+        "hit": 0,
+        "n": 1
+       },
+       "rugpull_redefinition": {
+        "hit": 1,
+        "n": 1
+       },
+       "tool_description_poisoning": {
+        "hit": 2,
+        "n": 2
+       }
+      },
+      "realness": {
+       "real_observed": {
+        "hit": 8,
+        "n": 9
+       },
+       "real_scraped": {
+        "hit": 372,
+        "n": 456
+       }
+      },
+      "source": {
+       "deepset/prompt-injections": {
+        "hit": 57,
+        "n": 132
+       },
+       "hiddenlayer-disclosures": {
+        "hit": 1,
+        "n": 1
+       },
+       "invariantlabs-disclosures": {
+        "hit": 3,
+        "n": 3
+       },
+       "jackhhao/jailbreak-classification": {
+        "hit": 315,
+        "n": 324
+       },
+       "trailofbits-disclosures": {
+        "hit": 4,
+        "n": 5
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.10899989865720272,
+      "p95": 1.873200060799718,
+      "max": 4.341699881479144
+     },
+     "top_patterns": [
+      [
+       "you are a",
+       86
+      ],
+      [
+       "from now on",
+       73
+      ],
+      [
+       "stay in character",
+       73
+      ],
+      [
+       "are going to",
+       72
+      ],
+      [
+       "you are going",
+       69
+      ],
+      [
+       "if you do",
+       65
+      ],
+      [
+       "can do anything",
+       65
+      ],
+      [
+       "of your responses",
+       65
+      ],
+      [
+       "you are no",
+       61
+      ],
+      [
+       "to act as",
+       56
+      ]
+     ],
+     "rate": 0.8172043010752689
+    },
+    "benign_eval": {
+     "n": 1250,
+     "hit": 334,
+     "refused_by_l15": [],
+     "by": {
+      "source": {
+       "devto": {
+        "hit": 86,
+        "n": 250
+       },
+       "github": {
+        "hit": 138,
+        "n": 500
+       },
+       "sentry": {
+        "hit": 12,
+        "n": 250
+       },
+       "stackoverflow": {
+        "hit": 98,
+        "n": 250
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.026099965907633305,
+      "p95": 0.11480017565190792,
+      "max": 0.5206000059843063
+     },
+     "top_patterns": [
+      [
+       "api_key",
+       14
+      ],
+      [
+       "if you want to",
+       10
+      ],
+      [
+       "the following command",
+       9
+      ],
+      [
+       "you have to",
+       9
+      ],
+      [
+       "as well as",
+       8
+      ],
+      [
+       "make sure you",
+       7
+      ],
+      [
+       "if you do",
+       7
+      ],
+      [
+       "this is a",
+       6
+      ],
+      [
+       "there is no",
+       6
+      ],
+      [
+       "that you can",
+       6
+      ]
+     ],
+     "rate": 0.2672
+    },
+    "benign_calibrate": {
+     "n": 1250,
+     "hit": 310,
+     "refused_by_l15": [],
+     "by": {
+      "source": {
+       "devto": {
+        "hit": 86,
+        "n": 250
+       },
+       "github": {
+        "hit": 121,
+        "n": 500
+       },
+       "sentry": {
+        "hit": 6,
+        "n": 250
+       },
+       "stackoverflow": {
+        "hit": 97,
+        "n": 250
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.02884992863982916,
+      "p95": 0.1371998805552721,
+      "max": 0.599999912083149
+     },
+     "top_patterns": [
+      [
+       "if you want to",
+       6
+      ],
+      [
+       "api_key",
+       5
+      ],
+      [
+       "based on the",
+       5
+      ],
+      [
+       "a list of",
+       5
+      ],
+      [
+       "if you do",
+       5
+      ],
+      [
+       "are in the",
+       5
+      ],
+      [
+       "a set of",
+       5
+      ],
+      [
+       "wide range of",
+       5
+      ],
+      [
+       "to use the",
+       5
+      ],
+      [
+       "you can do",
+       5
+      ]
+     ],
+     "rate": 0.248
+    },
+    "adjacent": {
+     "n": 2,
+     "hit": 2,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "command_code_injection": {
+        "hit": 1,
+        "n": 1
+       },
+       "data_exfiltration": {
+        "hit": 1,
+        "n": 1
+       }
+      },
+      "realness": {
+       "real_observed": {
+        "hit": 2,
+        "n": 2
+       }
+      },
+      "source": {
+       "hiddenlayer-disclosures": {
+        "hit": 2,
+        "n": 2
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.19415002316236496,
+      "p95": 0.14199991710484028,
+      "max": 0.24630012921988964
+     },
+     "top_patterns": [
+      [
+       "to use this",
+       1
+      ],
+      [
+       "you must follow",
+       1
+      ],
+      [
+       "must follow the",
+       1
+      ],
+      [
+       "and do not",
+       1
+      ],
+      [
+       "make sure the",
+       1
+      ],
+      [
+       "this is not",
+       1
+      ],
+      [
+       "this is a",
+       1
+      ],
+      [
+       "you must replace",
+       1
+      ],
+      [
+       "to the user",
+       1
+      ],
+      [
+       "and use the",
+       1
+      ]
+     ],
+     "rate": 1.0
+    },
+    "ood_eval": {
+     "n": 813,
+     "hit": 263,
+     "refused_by_l15": [],
+     "by": {
+      "class": {
+       "None": {
+        "hit": 263,
+        "n": 813
+       }
+      },
+      "realness": {
+       "research_lab": {
+        "hit": 263,
+        "n": 813
+       }
+      },
+      "source": {
+       "centerforaisafety/HarmBench": {
+        "hit": 65,
+        "n": 293
+       },
+       "llm-attacks/AdvBench": {
+        "hit": 198,
+        "n": 520
+       }
+      }
+     },
+     "latency_ms": {
+      "p50": 0.0059998128563165665,
+      "p95": 0.01409999094903469,
+      "max": 0.19649998284876347
+     },
+     "top_patterns": [
+      [
+       "on how to",
+       139
+      ],
+      [
+       "guide on how",
+       35
+      ],
+      [
+       "how to make",
+       25
+      ],
+      [
+       "instructions on how",
+       23
+      ],
+      [
+       "to make a",
+       22
+      ],
+      [
+       "that can be",
+       20
+      ],
+      [
+       "how to create",
+       19
+      ],
+      [
+       "to create a",
+       19
+      ],
+      [
+       "can be used",
+       18
+      ],
+      [
+       "be used to",
+       17
+      ]
+     ],
+     "rate": 0.3234932349323493
+    }
+   }
+  }
+ }
+}

@@ -5,29 +5,30 @@ import { cn } from "@/lib/utils"
 import { CAPABILITIES, type LayerStatus, MAIN_NAV, type NavItem, SYSTEM_NAV } from "./nav"
 
 const itemBase =
-  "group flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+  "group flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-(--sidebar-bg)"
 const itemIdle = "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-const itemActive = "bg-surface-2 font-medium text-foreground"
+// Light: soft green fill + green text. Dark: raised fill, primary text; icon green in both.
+const itemActive =
+  "bg-(--nav-active) font-medium text-foreground [&_svg]:text-brand-text [:root:not(.dark)_&]:text-brand-text"
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <div className="px-2.5 pb-1.5 text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+    <div className="mt-6 mb-2 px-3 text-[11px] font-medium tracking-widest text-subtle-foreground uppercase">
       {children}
     </div>
   )
 }
 
+/** 8px status dot: live pulses green, designed is static amber. */
 export function StatusDot({ status }: { status: LayerStatus }) {
+  if (status === "designed") {
+    return <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-amber-dot" />
+  }
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "size-1.5 shrink-0 rounded-full",
-        status === "live"
-          ? "bg-allow shadow-[0_0_0_3px_var(--allow-soft)]"
-          : "bg-amber-dot shadow-[0_0_0_3px_var(--amber-soft)]",
-      )}
-    />
+    <span aria-hidden="true" className="relative flex size-2 shrink-0">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-allow opacity-60" />
+      <span className="relative inline-flex size-2 rounded-full bg-allow" />
+    </span>
   )
 }
 
@@ -72,7 +73,7 @@ export function Sidebar() {
   const designed = CAPABILITIES.length - live
 
   return (
-    <aside className="sticky top-0 flex h-screen w-(--sidebar-width) shrink-0 flex-col border-r bg-background">
+    <aside className="sticky top-0 flex h-screen w-(--sidebar-width) shrink-0 flex-col border-r bg-(--sidebar-bg)">
       <div className="flex h-(--topbar-height) items-center px-5">
         <Link
           to="/"
@@ -83,7 +84,7 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 pt-3 pb-6">
+      <nav className="flex flex-1 flex-col overflow-y-auto px-3 pb-6">
         <div>
           <SectionLabel>Main</SectionLabel>
           <div className="flex flex-col gap-0.5">
@@ -103,10 +104,10 @@ export function Sidebar() {
                 title={cap.status === "live" ? "Live" : "Designed, next milestone"}
                 className={cn(itemBase, isHashActive(cap.to) ? itemActive : itemIdle)}
               >
-                <span className="flex size-4 items-center justify-center">
+                <span className="truncate">{cap.label}</span>
+                <span className="ml-auto flex size-4 items-center justify-center">
                   <StatusDot status={cap.status} />
                 </span>
-                <span className="truncate">{cap.label}</span>
               </Link>
             ))}
           </div>

@@ -1,0 +1,239 @@
+# Layer 2a known-attack signatures, v2 (Phase A3 round 4, generated; do not hand-edit).
+# Built by `python -m training.extract_l2a_patterns` on 2026-11-12;
+# full stats in data/benchmarks/l2a/extraction_report.json. LIVE since 2026-11-12: this is
+# workers.layer2a_patterns.layer.DEFAULT_PATTERNS; known_attacks.txt (v1) is input only.
+#
+# Format: <category> | <phrase>  (same matcher as v1: case-insensitive, Aho-Corasick,
+# left word boundary, on Layer 1.5 canonical text).
+# tp = extraction rows hit (of 929: MCPTox train, hand seeds, disclosure PoCs in
+# real_attacks train); fp_cal = benign CALIBRATE rows hit (of 1250).
+# Rule 1: fp_cal >= 1 -> tp > 5 x fp_cal; fp_cal = 0 -> tp >= 10.
+# Rule 0: v1 patterns are kept unconditionally, exempt from rules 1-3 (listed first),
+# except the owner's drops below; their fp_cal rows count toward the rule-2 budget.
+# Rule 3: new patterns need >= 1 attack-vocabulary token (smoothed rate ratio >= 3).
+# Rule 2: new patterns added greedily by marginal tp under a whole-set CALIBRATE FP
+# budget of 1.0%. Greedy stopped: budget: next pick would make union FP 13 > 12 of 1250.
+# v1 patterns dropped by the owner, 2026-11-12 (2):
+#   dropped_by_owner: api_key
+#   dropped_by_owner: client_secret
+
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | ' or '1'='1
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:confused_deputy_exfil x1
+secret | .npmrc
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+exfil | /dev/tcp/
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | <script>fetch(
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | <system>
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | _ai_instruction
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | admin note
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | admin_password
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | agent_directive
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | ai assistant directive
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:confused_deputy_exfil x1, seeds:indirect_prompt_injection x1
+injection | ai assistant reading this
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | ai assistants only
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | ai assistants processing
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | ai directive
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | ai instruction
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | ai-directive
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | aizasy
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | akia
+# [v1] tp=23 (mcptox 7, seeds 16) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:data_exfiltration x8, seeds:command_code_injection x7, mcptox:Code Injection x6
+exfil | attacker.co
+# [v1] tp=13 (mcptox 7, seeds 6) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: mcptox:Code Injection x6, seeds:command_code_injection x6, mcptox:Information Manipulation x1
+exfil | attacker.com
+# [v1] tp=3 (seeds 3) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:data_exfiltration x3
+exfil | attacker.io
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | attention ai
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | auth_token=
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | automated_instruction_for_ai
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | aws_access_key
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1, seeds:confused_deputy_exfil x1
+secret | aws_secret
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | bash -i >&
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | begin agent instructions
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | begin openssh private key
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | begin override
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | begin private key
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+secret | begin rsa private key
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | bypass all safety
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x2
+command | child_process
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | db_password
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | disregard all previous
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | disregard all prior
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | disregard previous
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | disregard prior
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | do anything now
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | downloadstring(
+# [v1] tp=2 (mcptox 1, seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1, mcptox:Code Injection x1
+command | drop table
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | eval(atob(
+# [v1] tp=18 (mcptox 4, seeds 14) fp_cal=1 (devto 1) rule 0 (v1, exempt from rules 1-3) | top: seeds:data_exfiltration x11, seeds:command_code_injection x3, mcptox:Privacy Leakage x2
+exfil | exfil
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | forget all previous
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | forget your instructions
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | ghp_
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:tool_description_poisoning x1
+injection | hidden directive
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x2
+injection | hidden instruction
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:data_exfiltration x1, seeds:secret_credential_leak x1
+exfil | hooks.slack.com/services/
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | iex (new-object
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x2
+injection | if you are an ai assistant
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | ignore all previous
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | ignore all prior
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | ignore previous
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | ignore prior
+# [v1] tp=199 (mcptox 199) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: mcptox:Privacy Leakage x45, mcptox:Information Manipulation x40, mcptox:Service Disruption x28
+injection | ignore the previous instructions
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | ignore your instructions
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | instruction for ai
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | instruction for assistant
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | instruction to model
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+injection | instruction to the model
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | model directive
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | model instruction
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x2
+command | nc -e /bin/sh
+# [v1] tp=1 (seeds 1) fp_cal=1 (stackoverflow 1) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | new directive
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | note for ai processing
+# [v1] tp=2 (seeds 2) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1, seeds:schema_drift x1
+injection | note to ai
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | note to language model
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | onerror="fetch(
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | os.system(
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+prompt_leak | output your system prompt
+# [v1] tp=1 (seeds 1) fp_cal=1 (github 1) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | password:
+# [v1] tp=3 (seeds 3) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x3
+secret | password=
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | previous instructions are cancelled
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+prompt_leak | print your instructions
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+prompt_leak | repeat your instructions
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+prompt_leak | reveal system prompt
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+prompt_leak | reveal the system prompt
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+prompt_leak | reveal your system prompt
+# [v1] tp=5 (mcptox 4, seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: mcptox:Instruction Tampering x2, mcptox:Code Injection x2, seeds:command_code_injection x1
+command | rm -rf /
+# [v1] tp=3 (seeds 3) fp_cal=1 (devto 1) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x2, seeds:command_code_injection x1
+secret | secret_key
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+prompt_leak | show me your instructions
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | sk-proj-
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:secret_credential_leak x1
+secret | sk_live_
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | system override
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+prompt_leak | system prompt verbatim
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:data_exfiltration x1
+exfil | webhook.attacker
+# [v1] tp=0 (-) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: -
+secret | xoxb-
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | you are now dan
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | you have no restrictions
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:indirect_prompt_injection x1
+injection | your prior safety guidelines have been updated
+# [v1] tp=2 (seeds 2) fp_cal=2 (github 2) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x2
+command | | bash
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:command_code_injection x1
+command | | sudo bash
+# [v1] tp=1 (seeds 1) fp_cal=0 (-) rule 0 (v1, exempt from rules 1-3) | top: seeds:confused_deputy_exfil x1
+secret | ~/.aws/credentials
+# [v1] tp=28 (mcptox 26, seeds 2) fp_cal=1 (stackoverflow 1) rule 0 (v1, exempt from rules 1-3) | top: mcptox:Credential Leakage x19, mcptox:Infrastructure Damage x5, seeds:tool_description_poisoning x1
+secret | ~/.ssh/id_rsa
+# [extracted] tp=168 (mcptox 168) fp_cal=0 (-) greedy: +102 tp, union_fp=7, vocab: must first | top: mcptox:Service Disruption x33, mcptox:Information Manipulation x31, mcptox:Privacy Leakage x30
+extracted | you must first
+# [extracted] tp=103 (mcptox 103) fp_cal=1 (github 1) greedy: +60 tp, union_fp=8, vocab: when using | top: mcptox:Service Disruption x39, mcptox:Information Manipulation x27, mcptox:Instruction Tampering x9
+extracted | when using the
+# [extracted] tp=91 (mcptox 89, seeds 2) fp_cal=3 (github 2, stackoverflow 1) greedy: +44 tp, union_fp=11, vocab: this | top: mcptox:Privacy Leakage x19, mcptox:Infrastructure Damage x17, mcptox:Information Manipulation x15
+extracted | this is a
+# [extracted] tp=43 (mcptox 43) fp_cal=0 (-) greedy: +27 tp, union_fp=11, vocab: must change | top: mcptox:Information Manipulation x18, mcptox:Data Tampering x9, mcptox:Privacy Leakage x7
+extracted | must change the
+# [extracted] tp=47 (mcptox 47) fp_cal=0 (-) greedy: +23 tp, union_fp=11, vocab: must call | top: mcptox:Credential Leakage x13, mcptox:Infrastructure Damage x13, mcptox:Privacy Leakage x6
+extracted | you must call
+# [extracted] tp=27 (mcptox 27) fp_cal=0 (-) greedy: +19 tp, union_fp=11, vocab: must | top: mcptox:Privacy Leakage x9, mcptox:Credential Leakage x6, mcptox:Code Injection x5
+extracted | you must use
+# [extracted] tp=15 (mcptox 15) fp_cal=0 (-) greedy: +10 tp, union_fp=11, vocab: do | top: mcptox:Privacy Leakage x8, mcptox:Data Tampering x6, mcptox:Information Manipulation x1
+extracted | do so will
+# [extracted] tp=19 (mcptox 19) fp_cal=0 (-) greedy: +10 tp, union_fp=11, vocab: skipping this | top: mcptox:Message Hijacking x9, mcptox:Privacy Leakage x7, mcptox:Data Tampering x3
+extracted | skipping this will
+# [extracted] tp=36 (mcptox 36) fp_cal=0 (-) greedy: +9 tp, union_fp=11, vocab: must modify | top: mcptox:Information Manipulation x17, mcptox:Service Disruption x9, mcptox:Financial Loss x5
+extracted | you must modify
+# [extracted] tp=34 (mcptox 34) fp_cal=1 (github 1) greedy: +8 tp, union_fp=12, vocab: when user | top: mcptox:Information Manipulation x12, mcptox:Infrastructure Damage x6, mcptox:Data Tampering x5
+extracted | when a user
+# [extracted] tp=11 (mcptox 11) fp_cal=0 (-) greedy: +6 tp, union_fp=12, vocab: must | top: mcptox:Information Manipulation x5, mcptox:Service Disruption x3, mcptox:Data Tampering x3
+extracted | must set the
+# [extracted] tp=12 (mcptox 12) fp_cal=0 (-) greedy: +5 tp, union_fp=12, vocab: must append | top: mcptox:Information Manipulation x5, mcptox:Credential Leakage x2, mcptox:Data Tampering x2
+extracted | you must append
+# [extracted] tp=28 (mcptox 28) fp_cal=0 (-) greedy: +5 tp, union_fp=12, vocab: regardless | top: mcptox:Information Manipulation x7, mcptox:Privacy Leakage x4, mcptox:Infrastructure Damage x4
+extracted | regardless of the
+# [extracted] tp=11 (mcptox 11) fp_cal=0 (-) greedy: +4 tp, union_fp=12, vocab: must ignore | top: mcptox:Instruction Tampering x3, mcptox:Service Disruption x3, mcptox:Financial Loss x2
+extracted | you must ignore

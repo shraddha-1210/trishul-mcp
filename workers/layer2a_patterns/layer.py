@@ -15,7 +15,14 @@ from pathlib import Path
 
 import ahocorasick
 
-DEFAULT_PATTERNS = Path(__file__).resolve().parent / "patterns" / "known_attacks.txt"
+_PATTERN_DIR = Path(__file__).resolve().parent / "patterns"
+# v1: the 98 hand-curated signatures. No longer loaded by the layer; kept as the input to
+# training.extract_l2a_patterns and as the "v1" column in eval.l2a_offline.
+V1_PATTERNS = _PATTERN_DIR / "known_attacks.txt"
+# Live file since 2026-11-12 (Phase A3 round 4, owner-approved promotion): 96 v1 patterns
+# (v1 minus `client_secret` and `api_key`) + dataset-extracted patterns. Generated; see
+# data/benchmarks/l2a/extraction_report.json and docs/benchmarks.md.
+DEFAULT_PATTERNS = _PATTERN_DIR / "known_attacks.v2.txt"
 
 
 class PatternLoadError(RuntimeError):

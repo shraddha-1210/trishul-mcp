@@ -1,4 +1,14 @@
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  type TooltipContentProps,
+  XAxis,
+  YAxis,
+} from "recharts"
+import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent"
 
 import type { AuditRow } from "@/lib/types"
 import { useThemeStore } from "@/stores/theme"
@@ -25,19 +35,33 @@ export function bucketByMinute(rows: AuditRow[], now = Date.now(), minutes = 60)
   }))
 }
 
+function ChartTooltip({ active, payload }: TooltipContentProps<ValueType, NameType>) {
+  if (!active || !payload?.length) return null
+  const point = payload[0].payload as ReturnType<typeof bucketByMinute>[number]
+  return (
+    <div className="rounded-lg border border-l-2 border-[#2a2a2a] border-l-brand bg-[#171717] px-3 py-2 text-xs text-[#f5f5f5] shadow-lg">
+      <div className="text-[#a0a0a0]">{new Date(point.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+      <div className="mt-0.5 font-semibold tabular-nums">
+        {point.requests} {point.requests === 1 ? "request" : "requests"}
+      </div>
+    </div>
+  )
+}
+
 export function TrafficChart({ rows }: { rows: AuditRow[] }) {
   const theme = useThemeStore((s) => s.theme)
   const data = bucketByMinute(rows)
-  const axis = theme === "dark" ? "#6e6e6e" : "#8a8a94"
-  const grid = theme === "dark" ? "#1f1f1f" : "#e6e6e9"
+  const axis = theme === "dark" ? "#6b6b6b" : "#737373"
+  const grid = theme === "dark" ? "#2a2a2a" : "#f0f0f0"
+  const accent = theme === "dark" ? "#22c55e" : "#16a34a"
 
   return (
     <ResponsiveContainer width="100%" height={224}>
       <AreaChart data={data} margin={{ top: 4, right: 8, left: -24, bottom: 0 }}>
         <defs>
           <linearGradient id="traffic" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="#10b981" stopOpacity={0.02} />
+            <stop offset="0%" stopColor={accent} stopOpacity={0.4} />
+            <stop offset="100%" stopColor={accent} stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid stroke={grid} vertical={false} />
@@ -56,19 +80,15 @@ export function TrafficChart({ rows }: { rows: AuditRow[] }) {
           axisLine={false}
         />
         <Tooltip
-          contentStyle={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 12,
-            fontSize: 12,
-          }}
-          labelStyle={{ color: "var(--muted-foreground)" }}
+          content={ChartTooltip}
+          cursor={{ stroke: accent, strokeWidth: 1, strokeDasharray: "4 4" }}
         />
         <Area
           type="monotone"
           dataKey="requests"
-          stroke="#10b981"
+          stroke={accent}
           strokeWidth={2}
+          activeDot={{ r: 4, fill: accent, stroke: "var(--surface)", strokeWidth: 2 }}
           fill="url(#traffic)"
           isAnimationActive={false}
           name="requests"

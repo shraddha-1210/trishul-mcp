@@ -65,6 +65,9 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 2);
+
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
 
 @layer base {
@@ -81,6 +84,26 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  label {
+    font-weight: 500;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent-brand);
+    outline-offset: 2px;
+  }
+  /* Elements that draw their own ring should not get the outline too. */
+  [class*="focus-visible:ring"]:focus-visible {
+    outline: none;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -90,5 +113,71 @@
   kbd,
   pre {
     @apply font-mono;
+  }
+}
+
+/* Ambient light. Fixed, blurred, non-interactive layers behind the app; the app
+   root sits at z-index 1 above them. Both themes: a sunray from the top-left
+   corner (InsightX). Light also gets a broad glow plus a light shaft on the right
+   (AeuxGlobal). */
+@layer base {
+  #root {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Sunray from the top-left corner, both themes: a corner glow plus soft
+     diagonal beams, faded out by a radial mask. It overlays the UI like real
+     light (pointer-events: none, so nothing underneath loses clicks). */
+  html::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 75vw;
+    height: 85vh;
+    background:
+      radial-gradient(ellipse at 0% 0%, rgb(34 197 94 / var(--sunray-glow)) 0%, transparent 55%),
+      repeating-linear-gradient(
+        118deg,
+        rgb(34 197 94 / var(--sunray-beam)) 0 28px,
+        transparent 28px 110px
+      );
+    mask-image: radial-gradient(ellipse 100% 100% at 0% 0%, #000 0%, transparent 70%);
+    filter: blur(10px);
+    mix-blend-mode: var(--sunray-blend);
+    pointer-events: none;
+    z-index: 50;
+  }
+  html:not(.dark) body::before,
+  html:not(.dark) body::after {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+    z-index: 0;
+  }
+  html:not(.dark) body::before {
+    inset: 0;
+    background: radial-gradient(
+      ellipse at 80% 20%,
+      rgb(34 197 94 / var(--ambient-strength)) 0%,
+      rgb(34 197 94 / 0.12) 30%,
+      transparent 60%
+    );
+    filter: blur(80px);
+  }
+  html:not(.dark) body::after {
+    top: 0;
+    right: 5%;
+    width: 300px;
+    height: 100vh;
+    background: linear-gradient(
+      180deg,
+      rgb(34 197 94 / 0.25) 0%,
+      rgb(34 197 94 / 0.08) 50%,
+      transparent 100%
+    );
+    filter: blur(100px);
+    transform: skewX(-8deg);
   }
 }

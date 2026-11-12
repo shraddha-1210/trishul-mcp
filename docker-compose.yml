@@ -1,0 +1,134 @@
+# Whole Trishul demo stack: docker compose up -d
+# Frontend: http://localhost:5173   Backend: http://localhost:8002
+#
+# The Layer 4 judge runs on the HOST's Ollama (the app that autostarts at login),
+# not in a container. Measured on this laptop: native ~7 tok/s vs containerised
+# ~0.5 tok/s, and a judge call must finish inside Layer 4's 15 s budget. The
+# judge-gate service waits for the host runtime, pulls and warms the model, and
+# holds the backend back until the judge actually answers — so `docker compose up
+# -d` is still the only command, with no manual pre-warm.
+services:
+  # Blocks until the host's Ollama has the model loaded and answering, then keeps
+  # it pinned. See docker/warm_judge.py.
+  judge-gate:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    command: ["python", "docker/warm_judge.py"]
+    environment:
+      TRISHUL_OLLAMA_URL: http://host.docker.internal:11434
+      TRISHUL_JUDGE_MODEL: ${TRISHUL_JUDGE_MODEL:-llama3.1:8b}
+    extra_hosts:
+      # Provided automatically by Docker Desktop; spelled out so this also works
+      # on plain Linux Docker.
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "docker/warm_judge.py", "--check"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      # Grace for a first-ever model pull on a fresh machine (~5 GB).
+      start_period: 1200s
+
+  mock-server:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    command: ["python", "-m", "mock_server", "--host", "0.0.0.0", "--port", "8765",
+              "--allow-host", "mock-server"]
+    ports:
+      - "8765:8765"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      TRISHUL_MCP_URL: http://mock-server:8765/mcp
+      TRISHUL_OLLAMA_URL: http://host.docker.internal:11434
+      TRISHUL_JUDGE_MODEL: ${TRISHUL_JUDGE_MODEL:-llama3.1:8b}
+      TRISHUL_AUDIT_DB: /data/trishul_audit.db
+      TRISHUL_SCHEMA_DB: /data/snapshots.db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - trishul-data:/data
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/api/metrics', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    depends_on:
+      mock-server:
+        condition: service_healthy
+      judge-gate:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://127.0.0.1:8002
+    ports:
+      - "5173:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      - backend
+
+  # Containerised Ollama, kept for machines with a GPU. Not started by default:
+  # on this CPU-only laptop it runs ~11x slower than the host runtime and every
+  # judge call fails closed on the 15 s timeout.
+  #   docker compose --profile docker-ollama up -d
+  # and point the backend/judge-gate at http://ollama:11434.
+  ollama:
+    profiles: ["docker-ollama"]
+    image: ollama/ollama:0.34.2
+    environment:
+      OLLAMA_KEEP_ALIVE: "-1"
+      OLLAMA_MODEL: ${TRISHUL_JUDGE_MODEL:-llama3.1:8b}
+    volumes:
+      - ollama:/root/.ollama
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        rm -f /tmp/ollama-warm
+        ollama serve &
+        serve_pid=$$!
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        if ! ollama list | grep -q "$$OLLAMA_MODEL"; then
+          echo "pulling $$OLLAMA_MODEL (first run)..."
+          ollama pull "$$OLLAMA_MODEL"
+        fi
+        echo "warming up $$OLLAMA_MODEL..."
+        ollama run "$$OLLAMA_MODEL" "ok" >/dev/null
+        touch /tmp/ollama-warm
+        echo "ollama ready: $$OLLAMA_MODEL loaded and answering"
+        wait $$serve_pid
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test -f /tmp/ollama-warm && { ollama ps | grep -q "$$OLLAMA_MODEL" || ollama run "$$OLLAMA_MODEL" ok >/dev/null 2>&1; }
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 1200s
+
+volumes:
+  ollama:
+  trishul-data:

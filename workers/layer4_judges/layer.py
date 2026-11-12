@@ -28,7 +28,10 @@ import httpx
 OLLAMA_URL = os.environ.get("TRISHUL_OLLAMA_URL", "http://localhost:11434")
 MODEL = os.environ.get("TRISHUL_JUDGE_MODEL", "llama3.1:8b")
 TIMEOUT_S = 15.0
-KEEP_ALIVE = "60m"
+# -1 pins the model in memory indefinitely. A duration ("60m") would let Ollama
+# evict the judge after an idle gap, and the next call would pay a multi-minute
+# CPU reload inside the 15 s budget and fail closed.
+KEEP_ALIVE = -1
 MAX_TEXT_CHARS = 6000  # bounds prompt size (context is 4096 tokens) and CPU latency
 
 PROMPT_TEMPLATE = (

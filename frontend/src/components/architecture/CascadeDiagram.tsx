@@ -35,7 +35,7 @@ const GRAPH = `flowchart LR
   cap -.-> tool
   audit -.-> hmac
 
-  classDef live fill:#10b981,stroke:#065f46,color:#022c22
+  classDef live fill:#22c55e,stroke:#15803d,color:#052e16
   classDef designed fill:#f59e0b,stroke:#92400e,color:#1c1206
   classDef enterprise fill:#3b82f6,stroke:#1e40af,color:#f8fafc
   classDef plain fill:transparent,stroke:#71717a

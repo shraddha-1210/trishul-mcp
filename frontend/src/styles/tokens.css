@@ -4,27 +4,35 @@
  * the `dark` class plus `data-theme` on <html>, set before first paint in index.html.
  *
  * Semantic colors: allow = emerald, block = red, amber = escalate / designed-not-built,
- * enterprise = blue. Text-on-accent is near-black: white on #10b981 fails WCAG AA.
+ * enterprise = blue. Text-on-accent: near-black on #22c55e (dark), white on #16a34a (light).
  */
 
 :root {
-  /* light (secondary) */
-  --background: #fafafa;
+  /* light (secondary) — AeuxGlobal reference */
+  --background: #f4f4f4;
   --surface: #ffffff;
-  --surface-2: #f4f4f5;
+  --surface-2: #fafafa;
   --foreground: #0a0a0a;
-  --muted-foreground: #5c5c66;
-  --subtle-foreground: #8a8a94;
-  --border: #e6e6e9;
-  --border-strong: #d4d4d8;
+  --muted-foreground: #525252;
+  --subtle-foreground: #737373;
+  --border: #e5e5e5;
+  --border-strong: #d0d0d0;
+  --sidebar-bg: #ffffff;
+  --nav-active: #f0fdf4;
+  --chart-grid: #f0f0f0;
 
-  --accent-brand: #10b981;
-  --accent-brand-fg: #022c22;
-  --accent-text: #047857;
-  --accent-soft: rgb(16 185 129 / 0.1);
+  --accent-brand: #16a34a;
+  --accent-brand-fg: #ffffff;
+  --accent-text: #16a34a;
+  --accent-soft: rgb(22 163 74 / 0.1);
+  --accent-glow: rgb(34 197 94 / 0.15);
+  --ambient-strength: 0.25; /* peak of the light-theme glow, see index.css */
+  --sunray-glow: 0.22; /* top-left sunray, see index.css */
+  --sunray-beam: 0.16;
+  --sunray-blend: multiply;
 
-  --allow: #059669;
-  --allow-soft: rgb(5 150 105 / 0.1);
+  --allow: #16a34a;
+  --allow-soft: rgb(22 163 74 / 0.1);
   --block: #dc2626;
   --block-soft: rgb(220 38 38 / 0.08);
   --amber: #b45309;
@@ -33,36 +41,43 @@
   --enterprise: #2563eb;
   --enterprise-soft: rgb(37 99 235 / 0.1);
 
-  --shadow-sm: 0 1px 2px rgb(10 10 10 / 0.04);
-  --shadow-md: 0 1px 3px rgb(10 10 10 / 0.06), 0 4px 12px rgb(10 10 10 / 0.04);
-  --shadow-lg: 0 8px 30px rgb(10 10 10 / 0.08);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-md: 0 4px 24px rgb(0 0 0 / 0.06);
+  --shadow-lg: 0 8px 30px rgb(0 0 0 / 0.08);
 
   --radius: 0.5rem;
   --sidebar-width: 248px;
-  --topbar-height: 56px;
+  --topbar-height: 64px;
 }
 
 :root.dark {
-  /* dark (primary) */
-  --background: #0a0a0a;
-  --surface: #111111;
-  --surface-2: #181818;
-  --foreground: #ededed;
-  --muted-foreground: #a1a1a1;
-  --subtle-foreground: #6e6e6e;
-  --border: #1f1f1f;
-  --border-strong: #2a2a2a;
+  /* dark (primary) — InsightX reference */
+  --background: #0d0d0d;
+  --surface: #171717;
+  --surface-2: #1f1f1f;
+  --foreground: #f5f5f5;
+  --muted-foreground: #a0a0a0;
+  --subtle-foreground: #6b6b6b;
+  --border: #2a2a2a;
+  --border-strong: #3a3a3a;
+  --sidebar-bg: #0d0d0d;
+  --nav-active: #1f1f1f;
+  --chart-grid: #2a2a2a;
 
-  --accent-brand: #10b981;
-  --accent-brand-fg: #022c22;
-  --accent-text: #34d399;
-  --accent-soft: rgb(16 185 129 / 0.12);
+  --accent-brand: #22c55e;
+  --accent-brand-fg: #052e16;
+  --accent-text: #22c55e;
+  --accent-soft: rgb(34 197 94 / 0.12);
+  --accent-glow: rgb(34 197 94 / 0.15);
+  --sunray-glow: 0.2;
+  --sunray-beam: 0.12;
+  --sunray-blend: screen;
 
-  --allow: #10b981;
-  --allow-soft: rgb(16 185 129 / 0.12);
-  --block: #f87171;
-  --block-soft: rgb(248 113 113 / 0.12);
-  --amber: #fbbf24;
+  --allow: #22c55e;
+  --allow-soft: rgb(34 197 94 / 0.12);
+  --block: #ef4444;
+  --block-soft: rgb(239 68 68 / 0.12);
+  --amber: #f59e0b;
   --amber-dot: #f59e0b;
   --amber-soft: rgb(245 158 11 / 0.12);
   --enterprise: #60a5fa;
