@@ -111,13 +111,15 @@ export const LAYER_DOCS: LayerDoc[] = [
   {
     anchor: "capability-layer",
     title: "Capability Layer",
-    status: "enterprise",
+    status: "live",
+    statsKey: "cap",
     purpose:
       "Bounds blast radius with short-lived, narrowly scoped tokens the agent must present per call, so a payload that evades every detector still cannot perform an out-of-scope action.",
-    contract: "{invocation_id, requested_scope[], ttl_seconds} -> signed Ed25519 JWT + ValidationResult",
-    tool: "PyJWT (Ed25519); SPIFFE/SPIRE in enterprise deployment",
-    toolWhy: "binds a token to one invocation and one scope, with a 30-second default TTL.",
-    note: "Reserved for production deployment. See the enterprise docker-compose overlay for HA, HSM and SPIFFE integration.",
+    contract:
+      "issue_token(action, resource, ttl_seconds=30) -> Ed25519 JWT; verify(token, action, resource) -> 200 | 401 | 403 + reason",
+    tool: "PyJWT (EdDSA / Ed25519), one keypair per backend process",
+    toolWhy: "binds a token to one invocation, one action and one resource, single use, 30-second TTL.",
+    note: "The tool server checks the token on every tools/call: missing, expired, replayed or forged is 401; a real token for another tool is 403. The stats below count follow-on calls it refused. SPIFFE/SPIRE identity and a scope catalogue are not built.",
   },
   {
     anchor: "audit-hmac",

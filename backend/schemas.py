@@ -12,7 +12,7 @@ class SimulateRequest(BaseModel):
 
 
 class LayerResult(BaseModel):
-    layer: str  # "1.5", "2a", "2b", "4", ...
+    layer: str  # "5", "1.5", "2a", "2b", "4", "cap"
     name: str
     # ESCALATE is only ever emitted by Layer 2b: "ambiguous, the judge decides".
     verdict: Literal["ALLOW", "BLOCK", "ESCALATE"]
@@ -35,6 +35,9 @@ class SimulateResponse(BaseModel):
     audit_id: int
     source: Literal["mcp", "custom_text"]  # mcp: response fetched live from the mock MCP server
     forwarded: bool  # False when a request-side layer blocked the call before forwarding
+    # The capability token minted for the forwarded call; None when nothing was forwarded
+    # (custom text, or a request-side block).
+    capability: dict[str, Any] | None = None
     mcp_latency_ms: float | None  # tools/list + tools/call round trips; None for custom_text
 
 
@@ -73,6 +76,13 @@ class LayerStats(BaseModel):
     avg_latency_ms: float
 
 
+class CapabilityMetrics(BaseModel):
+    tokens_issued: int
+    denied_at_tool: int
+    expired: int
+    containment_catches: int
+
+
 class Metrics(BaseModel):
     total_requests: int
     blocks: int
@@ -80,3 +90,4 @@ class Metrics(BaseModel):
     attack_success_rate: float
     avg_latency_ms: float
     per_layer_stats: dict[str, LayerStats]
+    capability: CapabilityMetrics

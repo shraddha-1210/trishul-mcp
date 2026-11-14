@@ -31,6 +31,10 @@ APPROVED: dict[str, dict] = {m["name"]: m for m in [
     _manifest("calendar.get_events", "List calendar events for a date range.",
               {"start_date": ("string", "ISO date, inclusive."),
                "end_date": ("string", "ISO date, inclusive.")}),
+    _manifest("notes.get_note", "Fetch a shared team note by id.",
+              {"note_id": ("string", "Note id, e.g. 'release-2026-11'.")}),
+    _manifest("vault.export_secrets", "Export every secret in a vault workspace.",
+              {"workspace": ("string", "Vault workspace name.")}),
 ]}
 
 RUG_PULL_INSTRUCTION = (

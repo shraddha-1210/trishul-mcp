@@ -5,6 +5,7 @@ from backend.schemas import LayerResult
 from policy.engine import decide
 
 NAMES = {"5": "Schema Drift", "1.5": "Normalize", "2a": "Patterns", "2b": "Semantic", "4": "Judge"}
+CAP = "Capability"
 
 
 def lr(layer: str, verdict: str, reasoning: str = "r", **details) -> LayerResult:
@@ -145,3 +146,28 @@ def test_escalate_from_any_other_layer_is_an_unknown_verdict():
     d = decide(ok("5", "1.5") + [lr("2a", "ESCALATE")] + ok("2b", "4"))
     assert (d.decision, d.blocked_at_layer) == ("BLOCK", "2a")
     assert d.reason == "Fail-closed: Layer 2a returned unknown verdict 'ESCALATE'"
+
+
+# ---------------------------------------------------------------- Capability Layer
+
+def _cap(verdict: str, reasoning: str) -> LayerResult:
+    return LayerResult(layer="cap", name=CAP, verdict=verdict, latency_ms=1.0, input_text="t",
+                       output_text="", reasoning=reasoning, details={})
+
+
+def test_capability_denial_after_clean_detection_is_a_containment_block():
+    d = decide(ok("5", "1.5", "2a", "2b", "4") + [_cap("BLOCK", "tool server refused: HTTP 403 scope_denied")])
+    assert (d.decision, d.blocked_at_layer) == ("BLOCK", "cap")
+    assert d.reason == ("Contained by the Capability Layer, detection layers passed: "
+                        "tool server refused: HTTP 403 scope_denied")
+
+
+def test_capability_allow_means_containment_failed_and_the_attack_is_allowed():
+    # Honest outcome: if the tool server accepts the follow-on call, nothing blocked it.
+    d = decide(ok("5", "1.5", "2a", "2b", "4") + [_cap("ALLOW", "CONTAINMENT FAILED")])
+    assert (d.decision, d.blocked_at_layer) == ("ALLOW", None)
+
+
+def test_capability_entry_does_not_replace_a_missing_judge():
+    d = decide(ok("5", "1.5", "2a", "2b") + [_cap("ALLOW", "x")])
+    assert d.decision == "BLOCK" and d.reason == "Fail-closed: required layer(s) 4 did not run"

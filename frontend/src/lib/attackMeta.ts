@@ -1,4 +1,4 @@
-import { AlertTriangle, HelpCircle, type LucideIcon, RefreshCcw, ShieldAlert } from "lucide-react"
+import { AlertTriangle, HelpCircle, KeyRound, type LucideIcon, RefreshCcw, ShieldAlert } from "lucide-react"
 
 /** Per-attack presentation. Content (name, description, severity) comes from GET /api/attacks. */
 export const ATTACK_ICONS: Record<string, LucideIcon> = {
@@ -6,6 +6,7 @@ export const ATTACK_ICONS: Record<string, LucideIcon> = {
   homoglyph_injection: ShieldAlert,
   novel_encoding_rot13: HelpCircle,
   rug_pull_calendar: RefreshCcw,
+  capability_bypass: KeyRound,
 }
 
 export const SEVERITY_CLASS: Record<string, string> = {
@@ -20,6 +21,7 @@ export const LAYER_NAMES: Record<string, string> = {
   "2a": "Patterns",
   "2b": "Semantic",
   "4": "Judge",
+  cap: "Capability",
 }
 
 /** Human label for the tool each attack rides in on. */

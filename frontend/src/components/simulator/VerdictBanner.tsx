@@ -14,7 +14,9 @@ export function VerdictBanner({ result }: { result: SimulateResponse }) {
   const layer = result.blocked_at_layer
   const title = blocked
     ? layer
-      ? `BLOCKED at Layer ${layer} — ${LAYER_NAMES[layer] ?? ""}`
+      ? layer === "cap"
+        ? "CONTAINED by the Capability Layer — detection passed"
+        : `BLOCKED at Layer ${layer} — ${LAYER_NAMES[layer] ?? ""}`
       : "BLOCKED"
     : "ALLOWED"
   const Icon = blocked ? ShieldX : CheckCircle2

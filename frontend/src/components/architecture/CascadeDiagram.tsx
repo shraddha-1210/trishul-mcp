@@ -33,16 +33,17 @@ const GRAPH = `flowchart LR
   l6 -.-> policy
   policy --> audit
   policy -- ALLOW --> delivered([Response reaches the agent])
-  cap -.-> tool
+  cap -- scoped token per call --> tool
+  policy --> cap
   audit -.-> hmac
 
   classDef live fill:#22c55e,stroke:#15803d,color:#052e16
   classDef designed fill:#f59e0b,stroke:#92400e,color:#1c1206
   classDef enterprise fill:#3b82f6,stroke:#1e40af,color:#f8fafc
   classDef plain fill:transparent,stroke:#71717a
-  class l15,l2a,l2b,l4,l5,policy,audit live
+  class l15,l2a,l2b,l4,l5,policy,audit,cap live
   class l3,l6 designed
-  class cap,hmac enterprise
+  class hmac enterprise
   class agent,tool,delivered plain
 `
 

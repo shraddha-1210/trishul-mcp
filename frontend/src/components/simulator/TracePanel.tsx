@@ -139,6 +139,16 @@ function LayerDetails({ layer }: { layer: LayerResult }) {
       </div>
     )
   }
+  if (layer.layer === "cap") {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Detail label="follow-on call" value={String(d.follow_on_tool ?? "")} />
+        <Detail label="token scope" value={`${String(d.token_action)} on ${String(d.token_resource)}`} />
+        <Detail label="tool server" value={`HTTP ${String(d.http_status)} ${String(d.reason)}`} />
+        {Boolean(d.detail) && <Detail label="detail" value={String(d.detail)} />}
+      </div>
+    )
+  }
   if (layer.layer === "4") {
     return (
       <div className="flex flex-col gap-1.5">
@@ -168,7 +178,9 @@ function TraceRow({ layer }: { layer: LayerResult }) {
         <ChevronRight
           className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
         />
-        <span className="w-24 shrink-0 font-mono text-xs">Layer {layer.layer}</span>
+        <span className="w-24 shrink-0 font-mono text-xs">
+          {layer.layer === "cap" ? "Capability" : `Layer ${layer.layer}`}
+        </span>
         <span className="w-24 shrink-0 text-xs text-muted-foreground">{layer.name}</span>
         <span
           className={cn(

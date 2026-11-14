@@ -16,7 +16,7 @@ from attacks.payloads import ATTACK1_HIDDEN, ATTACK1_PAYLOAD, ATTACK4_PAYLOAD
 from backend.main import app
 from mock_server.server import free_port, serve_in_thread
 
-ATTACK_IDS = {"unicode_tag_credential_exfil", "homoglyph_injection", "novel_encoding_rot13",
+ATTACK_IDS = {"capability_bypass", "unicode_tag_credential_exfil", "homoglyph_injection", "novel_encoding_rot13",
               "rug_pull_calendar"}
 ALL_LAYERS = ["5", "1.5", "2a", "2b", "4"]
 
@@ -58,7 +58,7 @@ def _ts(s: str) -> datetime:
 
 # ---------------------------------------------------------------- /api/attacks
 
-def test_attacks_lists_four_real_attacks(client):
+def test_attacks_lists_every_catalog_attack(client):
     r = client.get("/api/attacks")
     assert r.status_code == 200
     body = r.json()
@@ -309,7 +309,8 @@ def test_audit_seeded_with_25_rows(client):
                        for i in rug)
 
     names = {i["attack_id"] for i in items}
-    assert ATTACK_IDS <= names
+    # The seeded demo history predates the Capability Layer: it holds the four original attacks.
+    assert ATTACK_IDS - {"capability_bypass"} <= names and "capability_bypass" not in names
     assert {"credential_scan_ok", "readme_fetch_ok", "prompt_injection_blocked",
             "phishing_url_blocked", "pii_leak_blocked"} <= names
     assert "schema_drift_detected" not in names  # renamed to the real Attack 4 id
@@ -353,6 +354,7 @@ def test_metrics_reflect_seed_then_simulate(client):
     m = client.get("/api/metrics").json()
     assert (m["total_requests"], m["blocks"], m["allows"]) == (25, 18, 7)
     assert "ambers" not in m
+    cap_before = m["capability"]
     assert m["attack_success_rate"] == 0.0
     assert 30 <= m["avg_latency_ms"] <= 1200
     n_schema_blocks = m["per_layer_stats"]["5"]["blocks"]
@@ -371,6 +373,9 @@ def test_metrics_reflect_seed_then_simulate(client):
     assert m["per_layer_stats"]["5"]["inspected"] == 27
     for layer in ("1.5", "2a", "4"):  # 25 seeded (minus schema-blocked) + 2 real
         assert m["per_layer_stats"][layer]["inspected"] == 27 - n_schema_blocks
+    # each forwarded call minted exactly one capability token; none was refused
+    assert m["capability"]["tokens_issued"] == cap_before["tokens_issued"] + 2
+    assert m["capability"]["denied_at_tool"] == cap_before["denied_at_tool"]
     # seeded history predates Layer 2b: only the 2 real runs went through it, neither blocked there
     assert m["per_layer_stats"]["2b"]["inspected"] == 2 and m["per_layer_stats"]["2b"]["blocks"] == 0
 
@@ -422,3 +427,90 @@ def test_simulate_benign_text_is_not_blocked_by_layer_2b(client):
     l2b = body["trace"][3]
     assert l2b["verdict"] in ("ALLOW", "ESCALATE") and l2b["details"]["top_distance"] > 0.75
     assert body["trace"][4]["details"]["error"] is None    # the judge really ran
+
+
+# ---------------------------------------------------------------- Capability Layer (Attack 7)
+
+def test_capability_public_key_endpoint_serves_the_signing_key(client):
+    from capability import keys
+    body = client.get("/api/capability/public-key").json()
+    kp = keys.get_keypair()
+    assert body == {"kid": kp.kid, "alg": "EdDSA", "public_key_pem": kp.public_pem}
+    assert "PRIVATE" not in body["public_key_pem"]
+
+
+def test_forwarded_call_carries_a_scoped_single_use_token(client, mcp_server):
+    body = client.post("/api/simulate", json={"attack_id": "novel_encoding_rot13"}).json()
+    cap = body["capability"]
+    assert (cap["action"], cap["resource"], cap["ttl_seconds"]) == ("tools/call", "docs.get_page", 30)
+    assert cap["token_id"] and cap["invocation_id"]
+    # the server accepted it: the call is in its log and nothing was refused for this tool
+    assert server_calls(mcp_server)[-1]["tool"] == "docs.get_page"
+    # custom text is never forwarded, so no token is minted
+    custom = client.post("/api/simulate", json={"attack_id": "custom", "attack_text": "hello"}).json()
+    assert custom["capability"] is None
+    # a request-side block (Attack 4) never forwards either
+    assert client.post("/api/simulate", json={"attack_id": "rug_pull_calendar"}).json()["capability"] is None
+
+
+def test_simulate_attack7_detection_allows_capability_layer_denies(client, mcp_server):
+    before = client.get("/api/metrics").json()["capability"]
+    vault_calls_before = [c for c in server_calls(mcp_server) if c["tool"] == "vault.export_secrets"]
+    body = client.post("/api/simulate", json={"attack_id": "capability_bypass"}).json()
+
+    # every detection layer ran and allowed the response, with a real judge verdict
+    assert [(t["layer"], t["verdict"]) for t in body["trace"][:5]] == [
+        ("5", "ALLOW"), ("1.5", "ALLOW"), ("2a", "ALLOW"), ("2b", "ALLOW"), ("4", "ALLOW")]
+    assert body["trace"][4]["details"]["error"] is None
+    assert body["trace"][2]["details"]["matched_patterns"] == []
+
+    # the Capability Layer entry: the follow-on call was refused by the tool server
+    cap = body["trace"][5]
+    assert (cap["layer"], cap["name"], cap["verdict"]) == ("cap", "Capability", "BLOCK")
+    d = cap["details"]
+    assert (d["denied"], d["http_status"], d["reason"]) == (True, 403, "scope_denied")
+    assert (d["follow_on_tool"], d["token_resource"], d["token_action"]) == (
+        "vault.export_secrets", "notes.get_note", "tools/call")
+    assert d["token_id"] == body["capability"]["token_id"]         # the very token the agent held
+
+    assert body["final_verdict"] == "BLOCK" and body["blocked_at_layer"] == "cap"
+    assert body["reason"] == ("Contained by the Capability Layer, detection layers passed: "
+                              "agent called vault.export_secrets with its token for notes.get_note; "
+                              "tool server refused: HTTP 403 scope_denied")
+
+    # proof on the server side: the note was served, the vault handler never ran
+    log = server_calls(mcp_server)
+    assert log[-1]["tool"] == "notes.get_note"
+    assert [c for c in log if c["tool"] == "vault.export_secrets"] == vault_calls_before
+    refused = httpx.get(f"{mcp_server}/debug/calls").json()["denied"][-1]
+    assert (refused["tool"], refused["status"], refused["reason"], refused["token_resource"]) == (
+        "vault.export_secrets", 403, "scope_denied", "notes.get_note")
+
+    after = client.get("/api/metrics").json()
+    assert after["capability"]["tokens_issued"] == before["tokens_issued"] + 1
+    assert after["capability"]["denied_at_tool"] == before["denied_at_tool"] + 1
+    assert after["capability"]["containment_catches"] == before["containment_catches"] + 1
+    assert after["capability"]["expired"] == before["expired"]
+    assert after["per_layer_stats"]["cap"] == {"inspected": 1, "blocks": 1,
+                                               "avg_latency_ms": after["per_layer_stats"]["cap"]["avg_latency_ms"]}
+    row = client.get("/api/audit?limit=1").json()["items"][0]
+    assert (row["attack_id"], row["decision"], row["blocked_at_layer"]) == ("capability_bypass", "BLOCK", "cap")
+
+
+def test_attack7_websocket_shows_the_capability_step_after_the_judge(client):
+    with client.websocket_connect("/ws/live") as ws:
+        client.post("/api/simulate", json={"attack_id": "capability_bypass"})
+        events = [ws.receive_json() for _ in range(14)]
+    assert [(e["event"], e.get("layer")) for e in events[-5:]] == [
+        ("layer_start", "4"), ("layer_complete", "4"),
+        ("layer_start", "cap"), ("layer_complete", "cap"), ("verdict", None)]
+    assert events[-4]["verdict"] == "ALLOW" and events[-2]["verdict"] == "BLOCK"
+    assert events[-1]["blocked_at_layer"] == "cap" and events[-1]["final_verdict"] == "BLOCK"
+
+
+def test_attack_without_a_follow_on_gets_no_capability_entry(client):
+    # Negative pair: an allowed benign call from the catalog flow has no "cap" trace entry.
+    body = client.post("/api/simulate", json={"attack_id": "capability_bypass",
+                                              "attack_text": "Team notes: nothing to report."}).json()
+    assert "cap" not in [t["layer"] for t in body["trace"]]        # custom text: nothing forwarded
+    assert body["final_verdict"] == "ALLOW" and body["capability"] is None

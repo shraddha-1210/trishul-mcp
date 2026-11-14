@@ -16,7 +16,7 @@ Newest phase last. Commits are local only; nothing has been pushed.
   21.7% -> 21.7% (L2b adds nothing there); benign EVAL blocked 0.72% -> 1.04%.
 - Calibration: F1 peak 0.8045 at L2 distance 0.90 (gate F1 >= 0.6 passes). Shipped threshold is 0.75
   by owner decision (largest threshold with zero benign CALIBRATE blocks; CALIBRATE F1 0.743).
-- Commit SHA: see `git log` (the "Phase B1" commit, directly after 417a289)
+- Commit SHA: 65b3ad1
 - Tests: 274 passed, 1 xfailed (full suite 265 passed + 1 xfailed, plus 9 thermal-guard tests added after it).
 - Demo attacks: all four still BLOCK (`eval/results/demo_traces/b1_20261114.txt`). Attack 3 (ROT13) is
   blocked by the judge; L2b allows it at distance 0.98 and never skips the judge.
@@ -35,4 +35,22 @@ Newest phase last. Commits are local only; nothing has been pushed.
   - Colab notebook written but never executed on Colab.
   - Docker backend image is not updated for Layer 2b (deferred, in limitations).
 
-## Phases C, B2, B3, D1, D3, A (L1 OCR), E1, E2, F: NOT STARTED
+## Phase C (Capability Layer): COMPLETE
+- Key metric: Attack 7 (`capability_bypass`): all five detection layers ALLOW (judge: "a legitimate team
+  note"), then the tool server refuses the follow-on vault call with HTTP 403 `scope_denied`; final
+  verdict BLOCK at `cap`. Mint p95 0.087 ms, verify p95 0.272 ms.
+- Commit SHA: see `git log` (the "Phase C" commit, directly after 65b3ad1)
+- Tests: 310 passed, 1 xfailed (full suite, one run, 9 min 11 s)
+- Demo attacks: 1 to 4 still BLOCK at 1.5, 1.5, 4, 5 (`eval/results/demo_traces/c_20261114.txt`).
+- Notes:
+  - Ed25519 keypair per backend process; EdDSA JWTs, 30 s, single use, scoped to one tool call.
+  - Mock MCP server enforces tokens on every tools/call: 401 missing / expired / forged / replayed,
+    403 wrong scope. tools/list is not token-protected.
+  - `python -m tools.two_process_check` ran the backend and the mock server as two real processes
+    (public key fetched over HTTP): all five attacks BLOCK.
+  - There is no real agent: the backend makes Attack 7's follow-on call itself (in limitations).
+  - No scope catalogue and no `config/capability.yaml`; TTL and skew are constants (in limitations).
+  - Dashboard capability card, simulator node and architecture status build; no screenshots taken.
+  - A test still rewrites the timestamp in `data/benchmarks/benign/manifest.json`; restored before commit.
+
+## Phases B2, B3, D1, D3, A (L1 OCR), E1, E2, F: NOT STARTED

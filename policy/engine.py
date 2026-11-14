@@ -51,6 +51,10 @@ def decide(trace: list[LayerResult],
 
 
 def _block_reason(lr: LayerResult, earlier: list[LayerResult]) -> str:
+    if lr.layer == "cap":
+        # Not a detection: every detection layer allowed the response and the tool server
+        # refused the follow-on call the agent then attempted.
+        return f"Contained by the Capability Layer, detection layers passed: {lr.reasoning}"
     head = f"Blocked at Layer {lr.layer} ({lr.name})"
     semantic_only = (lr.layer not in DETERMINISTIC_LAYERS
                      and not lr.details.get("error")

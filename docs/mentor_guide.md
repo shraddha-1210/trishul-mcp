@@ -98,7 +98,7 @@ the core is working end to end.
 | Layer 2b Semantic | **Live** | MiniLM embeddings + FAISS HNSW, L2 distance, block <= 0.75 |
 | Layer 3 Cross-call | Designed | Catches attacks split across responses |
 | Layer 6 Anomaly | Designed | Rate limiting / denial-of-wallet |
-| Capability tokens | Designed | 30-second scoped tokens |
+| Capability tokens | **Live** | 30-second Ed25519 tokens scoped to one tool call; the tool server refuses anything else (401 / 403) |
 | Rust reference monitor | Designed | Enforcement core. Today the Python backend plays this role |
 
 ---

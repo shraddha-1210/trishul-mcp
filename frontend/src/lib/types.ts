@@ -5,7 +5,7 @@ export type Verdict = "ALLOW" | "BLOCK"
 export type LayerVerdict = Verdict | "ESCALATE"
 
 export interface LayerResult {
-  layer: string // "5" | "1.5" | "2a" | "2b" | "4"
+  layer: string // "5" | "1.5" | "2a" | "2b" | "4" | "cap"
   name: string
   verdict: LayerVerdict
   latency_ms: number
@@ -27,6 +27,15 @@ export interface SimulateResponse {
   audit_id: number
   source: "mcp" | "custom_text"
   forwarded: boolean
+  /** Capability token minted for the forwarded call; null when nothing was forwarded. */
+  capability: {
+    token_id: string
+    action: string
+    resource: string
+    invocation_id: string
+    ttl_seconds: number
+    key_id: string
+  } | null
   mcp_latency_ms: number | null
 }
 
@@ -65,6 +74,13 @@ export interface LayerStats {
   avg_latency_ms: number
 }
 
+export interface CapabilityMetrics {
+  tokens_issued: number
+  denied_at_tool: number
+  expired: number
+  containment_catches: number
+}
+
 export interface Metrics {
   total_requests: number
   blocks: number
@@ -72,4 +88,5 @@ export interface Metrics {
   attack_success_rate: number
   avg_latency_ms: number
   per_layer_stats: Record<string, LayerStats>
+  capability: CapabilityMetrics
 }

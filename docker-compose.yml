@@ -36,6 +36,10 @@ services:
       dockerfile: docker/python.Dockerfile
     command: ["python", "-m", "mock_server", "--host", "0.0.0.0", "--port", "8765",
               "--allow-host", "mock-server"]
+    environment:
+      # Capability tokens are verified against the backend's public key (fetched lazily,
+      # so start order does not matter).
+      TRISHUL_CAPABILITY_KEY_URL: http://backend:8002/api/capability/public-key
     ports:
       - "8765:8765"
     healthcheck:

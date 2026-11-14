@@ -153,7 +153,7 @@ export function ArchitecturePage() {
     <>
       <PageHeader
         title="System Architecture"
-        subtitle="Five layers running, two designed and specced, two enterprise scope."
+        subtitle="Five layers and the capability layer running, two designed and specced, one enterprise scope."
       />
 
       <Card className="gap-4 px-6 py-6 shadow-md">

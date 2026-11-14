@@ -281,6 +281,28 @@ export function DashboardPage() {
         </Card>
       </div>
 
+      <Card className="mt-4 gap-4 px-6 py-5 shadow-md" data-testid="capability-card">
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-medium">Capability Layer</span>
+          <span className="text-xs text-muted-foreground">30 s scoped tokens, since backend start</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {(
+            [
+              ["Tokens issued", metrics?.capability.tokens_issued],
+              ["Denied at tool", metrics?.capability.denied_at_tool],
+              ["Expired", metrics?.capability.expired],
+              ["Containment catches", metrics?.capability.containment_catches],
+            ] as [string, number | undefined][]
+          ).map(([label, value]) => (
+            <div key={label} className="rounded-xl border bg-surface-2 p-4">
+              <div className="text-[12px] text-muted-foreground">{label}</div>
+              <div className="font-mono text-2xl font-semibold tabular-nums">{value ?? "—"}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
       <Card className="mt-4 gap-3 px-6 py-5 shadow-md">
         <div className="flex items-baseline justify-between">
           <span className="text-sm font-medium">Recent Blocked Attacks</span>

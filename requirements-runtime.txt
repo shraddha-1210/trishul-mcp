@@ -10,3 +10,5 @@ anyio==4.14.2
 mcp==2.2.0
 pyahocorasick==2.3.1
 blake3==1.0.9
+PyJWT==2.14.0  # Capability Layer tokens (EdDSA)
+cryptography==46.0.7  # Ed25519 keys (Capability Layer)

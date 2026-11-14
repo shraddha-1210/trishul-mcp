@@ -122,3 +122,42 @@ Severity: low. The simulator node, trace details, dashboard tile and architectur
 for Layer 2b pass `npm run build` and lint. No light/dark screenshots or browser interaction
 were captured in Phase B1.
 
+## Capability Layer: the compromised agent is simulated by the backend
+
+Severity: medium. There is no real agent in the demo. In Attack 7 the backend itself makes the
+follow-on call with the token it minted, standing in for an agent that followed the injected
+text. What is real: the token, the signature check, the tool server's 403 and the fact that the
+vault handler never ran. What is not shown: a real agent deciding to make that call.
+
+## Capability Layer: scope is one token per forwarded call, with no scope catalogue
+
+Severity: medium. `implementation.md` §3.10 describes a `scope_catalog` and
+`config/capability.yaml`. Neither exists: the scope is always (`tools/call`, the tool being
+called), and the TTL (30 s) and clock skew (2 s) are constants in code. The layer cannot stop
+misuse inside a correctly granted scope, and it has no notion of which tools a task is
+entitled to. If the agent asked Trishul to forward the vault call as a new request, a token
+would be minted for it; only detection would stand in the way.
+
+## Capability Layer: keys, nonces and counters are in memory
+
+Severity: low. The signing key, the tool server's seen-nonce set and the capability metrics all
+reset on restart, and each tool server process keeps its own nonce set, so replay protection
+does not span several server replicas. No SPIFFE/SPIRE identity, no HSM.
+
+## Capability Layer: tools/list is not token-protected
+
+Severity: low. Only `tools/call` requires a token. Anyone who can reach the tool server can
+read its manifests.
+
+## Capability Layer: deviations from the specification's naming
+
+Severity: low. Files are in `capability/` (owner's instruction), not `policy/capability.py`.
+Signature failures are reported as `signature_invalid` with HTTP 401, where the specification
+folds them into `scope_denied`. `token_missing`, `token_malformed` and `token_replayed` are
+additional reasons.
+
+## Capability Layer: frontend changes built but not screenshotted
+
+Severity: low. The dashboard capability card, the simulator's capability node, the Attack 7
+card and the architecture status pass `npm run build`. No screenshots or browser interaction
+were captured in Phase C.

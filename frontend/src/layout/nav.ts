@@ -38,6 +38,7 @@ export const CAPABILITIES: CapabilityItem[] = [
   { label: "Layer 2b Semantic", to: "/architecture#layer-2b", status: "live" },
   { label: "Layer 4 Judge", to: "/architecture#layer-4", status: "live" },
   { label: "Layer 5 Schema Drift", to: "/architecture#layer-5", status: "live" },
+  { label: "Capability Layer", to: "/architecture#capability-layer", status: "live" },
   { label: "Layer 3 Aggregator", to: "/architecture#layer-3", status: "designed" },
   { label: "Layer 6 Anomaly", to: "/architecture#layer-6", status: "designed" },
 ]
