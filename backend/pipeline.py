@@ -1,8 +1,13 @@
 """Inspection pipeline: runs the layers in order and emits live events.
 
 Layer 5 (request side: is the tool manifest still the approved one?) ->
-Layer 1.5 -> Layer 2a -> Layer 4 (response side; judge always runs for the demo).
+Layer 1.5 -> Layer 2a -> Layer 2b -> Layer 4 (response side).
 The final ALLOW/BLOCK is made by policy/engine.py from the returned trace.
+
+Layer 2b (semantic similarity) is the one response-side layer that terminates the run:
+a Layer 2b BLOCK skips Layer 4. Layer 2b ESCALATE and ALLOW both still run Layer 4
+(owner decision 2026-11-13: Layer 2b never lets a response skip the judge). Layers 1.5
+and 2a still do not terminate, so the simulator shows every layer's view.
 
 The tool response is fetched (the call is "forwarded") only after Layer 5
 passes, and a tool_call event marks that moment. A Layer 5 BLOCK stops the run:
@@ -24,6 +29,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.schemas import LayerResult
 from workers.layer1_5_normalize.layer import NormalizationError, normalize
 from workers.layer2a_patterns.layer import PatternScanError, scan
+from workers.layer2b_semantic import layer as semantic
 from workers.layer4_judges.layer import MODEL as JUDGE_MODEL
 from workers.layer4_judges.layer import judge
 from workers.layer5_schema import layer as schema
@@ -146,6 +152,44 @@ def run_layer_2a(text: str) -> LayerResult:
     )
 
 
+def run_layer_2b(text: str) -> LayerResult:
+    cfg = semantic.get_layer().config
+    base = {"metric": "l2_distance", "block_threshold": cfg.block_threshold,
+            "escalate_threshold": cfg.escalate_threshold}
+    try:
+        s = semantic.scan(text)
+    except semantic.SemanticScanError as e:
+        return LayerResult(
+            layer="2b", name="Semantic", verdict="BLOCK", latency_ms=0.0,
+            input_text=text, output_text=text,
+            reasoning=f"Fail-closed: {e}", details={**base, "error": "scan_error"},
+        )
+    if s.error == "semantic_timeout":
+        reasoning = (f"Semantic scan exceeded {cfg.timeout_ms:g} ms ({s.n_windows} windows): "
+                     "escalated to the judge")
+    elif s.top_distance is None:
+        reasoning = "Empty response: nothing to compare"
+    else:
+        near = (f"nearest known attack {s.neighbor_id} [{s.neighbor_class}] at L2 distance "
+                f"{s.top_distance:.3f} (cosine {s.top_similarity:.3f})")
+        if s.verdict == "BLOCK":
+            reasoning = f"Semantically close to a known attack: {near} <= {cfg.block_threshold:g}"
+        elif s.verdict == "ESCALATE":
+            reasoning = (f"Ambiguous: {near}, inside the escalate band "
+                         f"({cfg.block_threshold:g}, {cfg.escalate_threshold:g}]")
+        else:
+            reasoning = f"Not close to any known attack: {near} > {cfg.escalate_threshold:g}"
+    return LayerResult(
+        layer="2b", name="Semantic", verdict=s.verdict,
+        latency_ms=round(s.latency_ms, 3),
+        input_text=text, output_text=text, reasoning=reasoning,
+        details={**base, "top_distance": s.top_distance, "top_similarity": s.top_similarity,
+                 "neighbor_class": s.neighbor_class, "neighbor_id": s.neighbor_id,
+                 "neighbor_source": s.neighbor_source, "window_text": s.window_text,
+                 "n_windows": s.n_windows, "error": s.error},
+    )
+
+
 def run_layer_4(text: str, ctx: ToolContext) -> LayerResult:
     j = judge(text, ctx.tool_name, ctx.tool_description)
     return LayerResult(
@@ -165,6 +209,7 @@ LAYERS: list[tuple[str, str, Callable[[str, ToolContext], LayerResult]]] = [
     ("5", "Schema Drift", run_layer_5),
     ("1.5", "Normalize", lambda text, ctx: run_layer_1_5(text)),
     ("2a", "Patterns", lambda text, ctx: run_layer_2a(text)),
+    ("2b", "Semantic", lambda text, ctx: run_layer_2b(text)),
     ("4", "Judge", run_layer_4),
 ]
 
@@ -206,6 +251,8 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
             stop = "call blocked before forwarding: no tool response to inspect"
         elif layer_id == "1.5" and result.details.get("error"):
             stop = "fail-closed: nothing downstream can inspect undecodable input"
+        elif layer_id == "2b" and result.verdict == "BLOCK":
+            stop = "blocked by Layer 2b: the judge is not consulted"
         if stop:
             for skipped_id, skipped_name, _ in LAYERS[i + 1:]:
                 await emit({"event": "layer_skipped", "layer": skipped_id, "name": skipped_name,

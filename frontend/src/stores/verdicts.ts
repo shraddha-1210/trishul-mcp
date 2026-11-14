@@ -21,7 +21,7 @@ export interface RunState {
   error: string | null
 }
 
-export const LAYER_IDS = ["5", "1.5", "2a", "4"] as const
+export const LAYER_IDS = ["5", "1.5", "2a", "2b", "4"] as const
 
 function freshRun(attackId: string): RunState {
   return {

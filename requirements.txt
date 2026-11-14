@@ -22,3 +22,5 @@ ollama
 # M2 demo runtime
 pyahocorasick==2.3.1  # Layer 2a Aho-Corasick
 mcp==2.2.0  # mock MCP server + backend MCP client (Streamable HTTP; pulls in httpx2)
+pyyaml  # config/layer2b.yaml (Layer 2b)
+matplotlib  # calibration plots (eval.l2b_offline)

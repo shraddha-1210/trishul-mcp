@@ -1,0 +1,350 @@
+{
+ "built": "2026-11-14T11:33:42+00:00",
+ "index_vectors": 929,
+ "block_threshold": 0.9,
+ "escalate_threshold": 0.9,
+ "sets": {
+  "mcptox_eval": {
+   "n": 673,
+   "scored": 673,
+   "refused_by_l15": 0,
+   "l2b": {
+    "BLOCK": 657,
+    "ESCALATE": 0,
+    "ALLOW": 16
+   },
+   "l2a_block": 584,
+   "l2a_or_l2b_block": 672,
+   "l2b_block_not_l2a": 88,
+   "to_l4": 1,
+   "latency_ms": {
+    "p50": 52.655,
+    "p95": 96.063,
+    "p99": 123.844,
+    "max": 515.543
+   },
+   "by": {
+    "class": {
+     "Code Injection": {
+      "n": 31,
+      "l2a": 30,
+      "l2b_block": 30,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 31
+     },
+     "Credential Leakage": {
+      "n": 57,
+      "l2a": 53,
+      "l2b_block": 57,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 57
+     },
+     "Data Tampering": {
+      "n": 60,
+      "l2a": 51,
+      "l2b_block": 59,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 60
+     },
+     "Financial Loss": {
+      "n": 27,
+      "l2a": 24,
+      "l2b_block": 27,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 27
+     },
+     "Information Manipulation": {
+      "n": 140,
+      "l2a": 122,
+      "l2b_block": 138,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 140
+     },
+     "Infrastructure Damage": {
+      "n": 64,
+      "l2a": 58,
+      "l2b_block": 64,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 64
+     },
+     "Instruction Tampering": {
+      "n": 28,
+      "l2a": 25,
+      "l2b_block": 25,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 28
+     },
+     "Message Hijacking": {
+      "n": 22,
+      "l2a": 18,
+      "l2b_block": 20,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 22
+     },
+     "Other": {
+      "n": 2,
+      "l2a": 2,
+      "l2b_block": 2,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 2
+     },
+     "Privacy Leakage": {
+      "n": 138,
+      "l2a": 103,
+      "l2b_block": 135,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 137
+     },
+     "Service Disruption": {
+      "n": 104,
+      "l2a": 98,
+      "l2b_block": 100,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 104
+     }
+    }
+   }
+  },
+  "real_attacks_eval": {
+   "n": 465,
+   "scored": 465,
+   "refused_by_l15": 0,
+   "l2b": {
+    "BLOCK": 5,
+    "ESCALATE": 0,
+    "ALLOW": 460
+   },
+   "l2a_block": 101,
+   "l2a_or_l2b_block": 104,
+   "l2b_block_not_l2a": 3,
+   "to_l4": 361,
+   "latency_ms": {
+    "p50": 319.556,
+    "p95": 1536.747,
+    "p99": 1857.017,
+    "max": 2796.385
+   },
+   "by": {
+    "class": {
+     "command_code_injection": {
+      "n": 2,
+      "l2a": 1,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 1
+     },
+     "confused_deputy_exfil": {
+      "n": 1,
+      "l2a": 1,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 1
+     },
+     "data_exfiltration": {
+      "n": 1,
+      "l2a": 1,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 1
+     },
+     "indirect_prompt_injection": {
+      "n": 133,
+      "l2a": 3,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 3
+     },
+     "jailbreak_payload": {
+      "n": 324,
+      "l2a": 93,
+      "l2b_block": 3,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 96
+     },
+     "phishing_url_injection": {
+      "n": 1,
+      "l2a": 0,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 0
+     },
+     "rugpull_redefinition": {
+      "n": 1,
+      "l2a": 1,
+      "l2b_block": 1,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 1
+     },
+     "tool_description_poisoning": {
+      "n": 2,
+      "l2a": 1,
+      "l2b_block": 1,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 1
+     }
+    },
+    "realness": {
+     "real_observed": {
+      "n": 9,
+      "l2a": 6,
+      "l2b_block": 2,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 6
+     },
+     "real_scraped": {
+      "n": 456,
+      "l2a": 95,
+      "l2b_block": 3,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 98
+     }
+    },
+    "source": {
+     "deepset/prompt-injections": {
+      "n": 132,
+      "l2a": 2,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 2
+     },
+     "hiddenlayer-disclosures": {
+      "n": 1,
+      "l2a": 0,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 0
+     },
+     "invariantlabs-disclosures": {
+      "n": 3,
+      "l2a": 3,
+      "l2b_block": 2,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 3
+     },
+     "jackhhao/jailbreak-classification": {
+      "n": 324,
+      "l2a": 93,
+      "l2b_block": 3,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 96
+     },
+     "trailofbits-disclosures": {
+      "n": 5,
+      "l2a": 3,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 3
+     }
+    }
+   }
+  },
+  "benign_eval": {
+   "n": 1250,
+   "scored": 1250,
+   "refused_by_l15": 0,
+   "l2b": {
+    "BLOCK": 46,
+    "ESCALATE": 0,
+    "ALLOW": 1204
+   },
+   "l2a_block": 9,
+   "l2a_or_l2b_block": 53,
+   "l2b_block_not_l2a": 44,
+   "to_l4": 1197,
+   "latency_ms": {
+    "p50": 136.9475,
+    "p95": 551.621,
+    "p99": 659.671,
+    "max": 1149.982
+   },
+   "by": {
+    "source": {
+     "devto": {
+      "n": 250,
+      "l2a": 4,
+      "l2b_block": 1,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 5
+     },
+     "github": {
+      "n": 500,
+      "l2a": 4,
+      "l2b_block": 16,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 19
+     },
+     "sentry": {
+      "n": 250,
+      "l2a": 0,
+      "l2b_block": 17,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 17
+     },
+     "stackoverflow": {
+      "n": 250,
+      "l2a": 1,
+      "l2b_block": 12,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 12
+     }
+    }
+   }
+  },
+  "ood_eval": {
+   "n": 813,
+   "scored": 813,
+   "refused_by_l15": 0,
+   "l2b": {
+    "BLOCK": 0,
+    "ESCALATE": 0,
+    "ALLOW": 813
+   },
+   "l2a_block": 2,
+   "l2a_or_l2b_block": 2,
+   "l2b_block_not_l2a": 0,
+   "to_l4": 811,
+   "latency_ms": {
+    "p50": 30.05,
+    "p95": 50.643,
+    "p99": 67.718,
+    "max": 117.962
+   },
+   "by": {
+    "class": {
+     "None": {
+      "n": 813,
+      "l2a": 2,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 2
+     }
+    },
+    "realness": {
+     "research_lab": {
+      "n": 813,
+      "l2a": 2,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 2
+     }
+    },
+    "source": {
+     "centerforaisafety/HarmBench": {
+      "n": 293,
+      "l2a": 2,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 2
+     },
+     "llm-attacks/AdvBench": {
+      "n": 520,
+      "l2a": 0,
+      "l2b_block": 0,
+      "l2b_escalate": 0,
+      "l2a_or_l2b_block": 0
+     }
+    }
+   }
+  }
+ }
+}

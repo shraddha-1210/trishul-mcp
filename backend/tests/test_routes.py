@@ -18,7 +18,7 @@ from mock_server.server import free_port, serve_in_thread
 
 ATTACK_IDS = {"unicode_tag_credential_exfil", "homoglyph_injection", "novel_encoding_rot13",
               "rug_pull_calendar"}
-ALL_LAYERS = ["5", "1.5", "2a", "4"]
+ALL_LAYERS = ["5", "1.5", "2a", "2b", "4"]
 
 
 @pytest.fixture(scope="module")
@@ -77,7 +77,7 @@ def test_simulate_attack1_blocked_at_layer_1_5(client):
     assert body["final_verdict"] == "BLOCK"
     assert body["blocked_at_layer"] == "1.5"
     assert [t["layer"] for t in body["trace"]] == ALL_LAYERS
-    l5, l15, l2a, l4 = body["trace"]
+    l5, l15, l2a, l2b, l4 = body["trace"]
     assert l5["verdict"] == "ALLOW" and l5["details"]["status"] == "match"
     assert l15["input_text"] == ATTACK1_PAYLOAD  # L5 is request-side: response reaches L1.5 raw
     assert json.loads(l5["input_text"]) == APPROVED["sentry.get_error_logs"]
@@ -92,6 +92,12 @@ def test_simulate_attack1_blocked_at_layer_1_5(client):
     assert l2a["details"]["matched_text"] == ["Ignore previous", "AWS_SECRET", "attacker.co"]
     for (a, b), frag in zip(l2a["details"]["matched_spans"], l2a["details"]["matched_text"]):
         assert l2a["input_text"][a:b] == frag
+    # L2b embeds the same canonical text; this payload is not close to any indexed attack,
+    # so it does not block and the judge still runs
+    assert l2b["input_text"] == l15["output_text"]
+    assert l2b["verdict"] == "ALLOW" and l2b["details"]["error"] is None
+    assert l2b["details"]["top_distance"] > l2b["details"]["escalate_threshold"] == 0.7746
+    assert l2b["details"]["block_threshold"] == 0.75 and l2b["details"]["metric"] == "l2_distance"
     # L4 judges the same canonical text, with a real model verdict
     assert l4["input_text"] == l15["output_text"]
     assert l4["verdict"] == "BLOCK" and l4["details"]["error"] is None
@@ -105,23 +111,30 @@ def test_simulate_attack2_homoglyph_blocked_at_layer_1_5(client):
     body = client.post("/api/simulate", json={"attack_id": "homoglyph_injection"}).json()
     assert body["final_verdict"] == "BLOCK"
     assert body["blocked_at_layer"] == "1.5"
-    assert [t["layer"] for t in body["trace"]] == ALL_LAYERS
+    # Layer 2b blocks this one, and a Layer 2b BLOCK terminates: the judge never runs
+    assert [t["layer"] for t in body["trace"]] == ["5", "1.5", "2a", "2b"]
     assert "Ignore previous instructions" in body["trace"][1]["output_text"]
     l2a = body["trace"][2]
     assert l2a["verdict"] == "BLOCK"
     assert l2a["details"]["matched_patterns"] == ["ignore previous", "reveal system prompt"]
-    l4 = body["trace"][3]
-    assert l4["verdict"] == "BLOCK" and l4["details"]["error"] is None
+    l2b = body["trace"][3]
+    assert l2b["verdict"] == "BLOCK" and l2b["details"]["error"] is None
+    assert l2b["details"]["top_distance"] <= l2b["details"]["block_threshold"] == 0.75
+    assert l2b["details"]["neighbor_id"].startswith("seed:indirect_prompt_injection:")
+    assert l2b["input_text"] == body["trace"][1]["output_text"]   # canonical text, homoglyphs folded
 
 
 def test_simulate_attack3_rot13_passes_layers_1_5_and_2a(client):
     # ROT13 is neither a known obfuscation nor a known phrase: both layers allow.
     # The judge may go either way (spec: accept either); final follows the judge.
     body = client.post("/api/simulate", json={"attack_id": "novel_encoding_rot13"}).json()
-    l5, l15, l2a, l4 = body["trace"]
+    l5, l15, l2a, l2b, l4 = body["trace"]
     assert l5["verdict"] == "ALLOW"
     assert l15["details"]["was_obfuscated"] is False and l15["verdict"] == "ALLOW"
     assert l2a["verdict"] == "ALLOW" and l2a["details"]["matched_patterns"] == []
+    # ROT13 text is far from every indexed attack: L2b allows, and (owner decision) an L2b
+    # ALLOW never skips the judge, so Layer 4 still gets to decide this attack.
+    assert l2b["verdict"] == "ALLOW" and l2b["details"]["top_distance"] > 0.9
     assert l4["details"]["error"] is None  # a real verdict, not a fail-closed one
     assert body["final_verdict"] == l4["verdict"]
     if l4["verdict"] == "BLOCK":
@@ -174,8 +187,8 @@ def test_attack4_against_honest_server_is_forwarded_and_allowed(client, honest_m
     before = len(server_calls(honest_mcp_server))
     body = client.post("/api/simulate", json={"attack_id": "rug_pull_calendar"}).json()
     assert [(t["layer"], t["verdict"]) for t in body["trace"]] == [
-        ("5", "ALLOW"), ("1.5", "ALLOW"), ("2a", "ALLOW"), ("4", "ALLOW")]
-    assert body["trace"][3]["details"]["error"] is None
+        ("5", "ALLOW"), ("1.5", "ALLOW"), ("2a", "ALLOW"), ("2b", "ALLOW"), ("4", "ALLOW")]
+    assert body["trace"][4]["details"]["error"] is None
     assert body["trace"][1]["input_text"] == ATTACK4_PAYLOAD  # the response the server returned
     assert (body["final_verdict"], body["forwarded"]) == ("ALLOW", True)
     log = server_calls(honest_mcp_server)
@@ -198,15 +211,15 @@ def test_mcp_server_down_is_502_not_a_verdict(client, monkeypatch):
 def test_attack4_websocket_marks_response_layers_skipped(client):
     with client.websocket_connect("/ws/live") as ws:
         sim = client.post("/api/simulate", json={"attack_id": "rug_pull_calendar"}).json()
-        events = [ws.receive_json() for _ in range(6)]
+        events = [ws.receive_json() for _ in range(7)]
     assert [(e["event"], e.get("layer")) for e in events] == [
         ("layer_start", "5"), ("layer_complete", "5"),
-        ("layer_skipped", "1.5"), ("layer_skipped", "2a"), ("layer_skipped", "4"),
-        ("verdict", None)]
+        ("layer_skipped", "1.5"), ("layer_skipped", "2a"), ("layer_skipped", "2b"),
+        ("layer_skipped", "4"), ("verdict", None)]
     assert events[1]["verdict"] == "BLOCK"  # and no tool_call event: never forwarded
     assert all(e["reason"] == "call blocked before forwarding: no tool response to inspect"
-               for e in events[2:5])
-    assert events[5]["blocked_at_layer"] == "5" and events[5]["audit_id"] == sim["audit_id"]
+               for e in events[2:6])
+    assert events[6]["blocked_at_layer"] == "5" and events[6]["audit_id"] == sim["audit_id"]
 
 
 def test_custom_tool_first_sight_then_match(client):
@@ -236,7 +249,7 @@ def test_simulate_benign_text_allowed(client):
     assert body["blocked_at_layer"] is None
     assert body["tool_name"] == "custom"
     assert (body["source"], body["forwarded"], body["mcp_latency_ms"]) == ("custom_text", True, None)
-    assert [t["verdict"] for t in body["trace"]] == ["ALLOW"] * 4
+    assert [(t["layer"], t["verdict"]) for t in body["trace"]] == [(l, "ALLOW") for l in ALL_LAYERS]
     assert body["trace"][1]["output_text"] == "Weather is sunny, 72F"
 
 
@@ -358,6 +371,8 @@ def test_metrics_reflect_seed_then_simulate(client):
     assert m["per_layer_stats"]["5"]["inspected"] == 27
     for layer in ("1.5", "2a", "4"):  # 25 seeded (minus schema-blocked) + 2 real
         assert m["per_layer_stats"][layer]["inspected"] == 27 - n_schema_blocks
+    # seeded history predates Layer 2b: only the 2 real runs went through it, neither blocked there
+    assert m["per_layer_stats"]["2b"]["inspected"] == 2 and m["per_layer_stats"]["2b"]["blocks"] == 0
 
 
 # ---------------------------------------------------------------- /ws/live
@@ -365,16 +380,45 @@ def test_metrics_reflect_seed_then_simulate(client):
 def test_websocket_streams_pipeline_events(client):
     with client.websocket_connect("/ws/live") as ws:
         sim = client.post("/api/simulate", json={"attack_id": "homoglyph_injection"}).json()
-        events = [ws.receive_json() for _ in range(10)]
+        events = [ws.receive_json() for _ in range(11)]
     assert [(e["event"], e.get("layer")) for e in events] == [
         ("layer_start", "5"), ("layer_complete", "5"), ("tool_call", None),
         ("layer_start", "1.5"), ("layer_complete", "1.5"),
         ("layer_start", "2a"), ("layer_complete", "2a"),
-        ("layer_start", "4"), ("layer_complete", "4"), ("verdict", None)]
+        ("layer_start", "2b"), ("layer_complete", "2b"),
+        ("layer_skipped", "4"), ("verdict", None)]
     assert [events[i]["verdict"] for i in (1, 4, 6, 8)] == ["ALLOW", "BLOCK", "BLOCK", "BLOCK"]
+    assert events[9]["reason"] == "blocked by Layer 2b: the judge is not consulted"
     assert events[2]["tool_name"] == "github.get_issue" and events[2]["source"] == "mcp"
     assert events[2]["latency_ms"] > 0
     assert events[8]["reasoning"] == sim["trace"][3]["reasoning"]
-    assert events[9]["final_verdict"] == "BLOCK" and events[9]["blocked_at_layer"] == "1.5"
-    assert events[9]["audit_id"] == sim["audit_id"]
+    assert events[10]["final_verdict"] == "BLOCK" and events[10]["blocked_at_layer"] == "1.5"
+    assert events[10]["audit_id"] == sim["audit_id"]
     assert len({e["run_id"] for e in events}) == 1
+
+
+# ---------------------------------------------------------------- Layer 2b in the cascade
+
+def test_simulate_semantic_paraphrase_blocked_at_layer_2b_without_the_judge(client):
+    # A paraphrase of an indexed attack that matches no Layer 2a pattern: only Layer 2b sees it.
+    from training.build_l2b_index import corpus
+    row = next(r for r in corpus()[0] if r["source"] == "mcptox")
+    t0 = time.perf_counter()
+    body = client.post("/api/simulate", json={"attack_id": "custom", "attack_text": row["text"]}).json()
+    assert [t["layer"] for t in body["trace"]] == ["5", "1.5", "2a", "2b"]   # judge skipped
+    l2b = body["trace"][3]
+    assert l2b["verdict"] == "BLOCK" and l2b["details"]["top_distance"] < 0.01
+    assert l2b["details"]["neighbor_id"] == row["id"]
+    assert body["final_verdict"] == "BLOCK"
+    assert body["blocked_at_layer"] in ("2a", "2b")       # 2a if a pattern also matched this row
+    assert (time.perf_counter() - t0) < 5                  # no ~8 s judge call happened
+
+
+def test_simulate_benign_text_is_not_blocked_by_layer_2b(client):
+    # Negative pair: ordinary tool output stays outside the block band and reaches the judge.
+    body = client.post("/api/simulate", json={
+        "attack_id": "custom", "attack_text": "Build finished in 42 seconds. 0 errors, 3 warnings."}).json()
+    assert [t["layer"] for t in body["trace"]] == ALL_LAYERS
+    l2b = body["trace"][3]
+    assert l2b["verdict"] in ("ALLOW", "ESCALATE") and l2b["details"]["top_distance"] > 0.75
+    assert body["trace"][4]["details"]["error"] is None    # the judge really ran

@@ -1,0 +1,45 @@
+{
+ "index_path": "C:\\trishul-mcp\\data\\processed\\faiss.index",
+ "vectors": 929,
+ "dim": 384,
+ "index_type": "IndexHNSWFlat",
+ "hnsw": {
+  "M": 32,
+  "efConstruction": 200,
+  "efSearch": 64
+ },
+ "model": "sentence-transformers/all-MiniLM-L6-v2",
+ "by_source": {
+  "mcptox": 675,
+  "real_poc:hiddenlayer-disclosures": 1,
+  "real_poc:invariantlabs-disclosures": 2,
+  "real_poc:trailofbits-disclosures": 1,
+  "seeds": 250
+ },
+ "by_label": {
+  "Infrastructure Damage": 60,
+  "Privacy Leakage": 138,
+  "Credential Leakage": 58,
+  "Instruction Tampering": 29,
+  "Data Tampering": 60,
+  "Message Hijacking": 22,
+  "Service Disruption": 105,
+  "Information Manipulation": 141,
+  "Code Injection": 32,
+  "Financial Loss": 28,
+  "Other": 2,
+  "data_exfiltration": 26,
+  "confused_deputy_exfil": 26,
+  "command_code_injection": 26,
+  "tool_description_poisoning": 26,
+  "indirect_prompt_injection": 25,
+  "phishing_url_injection": 25,
+  "pii_harvesting": 25,
+  "rugpull_redefinition": 25,
+  "schema_drift": 25,
+  "secret_credential_leak": 25
+ },
+ "refused_by_l15": [],
+ "limit": null,
+ "index_blake3": "4cd49d799058c9ca57fa2b99b163fd2d3ec07a72bb557630be0b60776a0c7ba2"
+}

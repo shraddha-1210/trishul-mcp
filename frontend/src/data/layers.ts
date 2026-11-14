@@ -56,6 +56,19 @@ export const LAYER_DOCS: LayerDoc[] = [
     toolWhy: "one pass over the text regardless of how many patterns are loaded.",
   },
   {
+    anchor: "layer-2b",
+    title: "Layer 2b — Semantic Similarity",
+    status: "live",
+    statsKey: "2b",
+    purpose:
+      "Catches paraphrased attacks by nearest-neighbour distance to a corpus of 929 known attack rows. A response whose closest window is within the block distance is blocked here and the judge is not consulted; everything else still goes to the judge.",
+    contract:
+      "scan(text) -> {verdict BLOCK | ESCALATE | ALLOW, top_distance, neighbor_id, neighbor_class, window_text, latency_ms}",
+    tool: "FAISS IndexHNSWFlat (M=32) + all-MiniLM-L6-v2 embeddings, L2 distance",
+    toolWhy: "nearest-neighbour search over the attack corpus, entirely local and CPU-only.",
+    note: "Block threshold 0.75 (L2 distance), calibrated to zero benign blocks on the calibration split. It adds almost nothing on real-world attacks outside its corpus; see docs/limitations.md.",
+  },
+  {
     anchor: "layer-4",
     title: "Layer 4 — AI Judge",
     status: "live",
@@ -66,20 +79,6 @@ export const LAYER_DOCS: LayerDoc[] = [
     tool: "Ollama running Llama 3.1 8B locally",
     toolWhy: "runs on the laptop with no API key and no data leaving the machine.",
     note: "Input is truncated to 6000 characters. A 15 s timeout fails closed to BLOCK.",
-  },
-  {
-    anchor: "layer-2b",
-    title: "Layer 2b — Semantic Similarity",
-    status: "designed",
-    purpose:
-      "Catches paraphrased and previously unseen attacks by nearest-neighbour similarity against a known malicious corpus.",
-    contract:
-      'LayerVerdict layer_id="2b": BLOCK if top_score >= block_threshold, ESCALATE if above escalate_threshold, else PASS_THROUGH',
-    tool: "FAISS HNSW index + all-MiniLM-L6-v2 embeddings",
-    toolWhy: "sub-linear nearest-neighbour search over the attack corpus, entirely local.",
-    excerpt:
-      "**Purpose.** Catch paraphrased and previously unseen attacks by nearest-neighbor similarity to a known malicious corpus. Addresses classes 3, 7, 10, 13, 18 and any paraphrase that dodges Layer 2a.\n\n**Configuration.** config/layer2b.yaml: model (default \"all-MiniLM-L6-v2\"), index_path, block_threshold (default 0.85), escalate_threshold (default 0.70), top_k (default 5).",
-    estimate: "Index build and threshold calibration: ~2 days.",
   },
   {
     anchor: "layer-3",

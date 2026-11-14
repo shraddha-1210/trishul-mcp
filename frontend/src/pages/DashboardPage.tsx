@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   FileDiff,
   type LucideIcon,
+  Radar,
   Regex,
   Scale,
   ScanText,
@@ -25,8 +26,14 @@ import { CAPABILITIES, type LayerStatus } from "@/layout/nav"
 import { useMetricsStore } from "@/stores/metrics"
 
 const REFRESH_MS = 5000
-const HEALTH_LAYERS = ["1.5", "2a", "4", "5"]
-const LAYER_ICONS: Record<string, LucideIcon> = { "1.5": ScanText, "2a": Regex, "4": Scale, "5": FileDiff }
+const HEALTH_LAYERS = ["1.5", "2a", "2b", "4", "5"]
+const LAYER_ICONS: Record<string, LucideIcon> = {
+  "1.5": ScanText,
+  "2a": Regex,
+  "2b": Radar,
+  "4": Scale,
+  "5": FileDiff,
+}
 
 /** Build status of a layer, from the sidebar capability list ("Layer 1.5 Normalize" -> "1.5"). */
 function layerStatus(id: string): LayerStatus {

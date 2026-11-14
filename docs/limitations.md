@@ -56,3 +56,69 @@ retained as hand-curated signatures, not as data-backed ones. `client_secret` an
 were dropped, so text that only names those identifiers no longer matches Layer 2a; key-format
 and exfiltration-verb patterns are relied on instead. No test measures what that drop costs
 on real attacks beyond the 7 extraction rows `api_key` used to hit.
+
+## Layer 2b adds nothing on real-world attacks outside its corpus
+
+Severity: high. At the shipped threshold Layer 2b blocks 0 of the 465 held-out real attacks
+(mostly scraped jailbreaks and prompt injections) that Layer 2a does not already block. Its
+index holds MCPTox tool descriptions and hand seeds, and the real attacks do not resemble them.
+Its measured value is on MCPTox-style tool poisoning (86.8% -> 98.7% with Layer 2a). Planned
+fix: add real-attack train rows from the scraped corpora to the index and recalibrate; that
+needs an owner decision because those corpora were excluded from the index on purpose.
+
+## Layer 2b index rows include benign carrier text
+
+Severity: medium. Each indexed row is a whole attack row, including the benign text the attack
+rides in on (one seed begins "Weather forecast: Sunny, 72F."). Benign text that resembles a
+carrier scores as close to an attack: at the F1-peak threshold 0.90 the benign demo text
+"Weather is sunny, 72F" (distance 0.779) and lines such as `KeyError: 'STRIPE_API_KEY'`
+(0.658) were inside the block band, and 3.68% of benign EVAL rows were blocked. The shipped
+threshold 0.75 avoids most of this (4 of 1,250 benign EVAL rows, 0.32%) but the weather text
+clears it by only 0.03, and `KeyError: 'STRIPE_API_KEY'` is still blocked. Demo attack 2 is
+blocked by Layer 2b through its carrier sentence ("Issue body: Bug in auth.py."), not through
+its injected instruction. Planned fix: index only the attack span of each row.
+
+## Layer 2b threshold is below the F1 peak, and its held-out numbers are not blind
+
+Severity: low. The block threshold 0.75 has CALIBRATE recall 0.591 against 0.763 at the F1 peak.
+The held-out table had already been produced at 0.90 and shown to the owner when 0.75 was
+chosen, so the held-out numbers at 0.75 are not a blind test.
+
+## Layer 2b misses its latency budget and its 40 ms timeout
+
+Severity: medium. `implementation.md` budgets P50 < 15 ms and P95 < 40 ms with a 40 ms timeout.
+Measured on the dev CPU: p50 137 ms and p95 552 ms on benign rows, up to 2.8 s on long real
+attacks, because every sentence window is embedded. `timeout_ms` is therefore set to 3000 in
+`config/layer2b.yaml`; at 40 ms most responses would time out and escalate. Planned fix: batch
+and cap windows, or an ONNX/quantised model.
+
+## Layer 2b never skips the judge
+
+Severity: low (cost, not safety). By owner decision an L2b ALLOW still runs Layer 4, so Layer
+2b saves judge time only when it blocks. The specification intended clear ALLOWs to skip it.
+
+## Windows dev environment needs KMP_DUPLICATE_LIB_OK=TRUE
+
+Windows dev env requires KMP_DUPLICATE_LIB_OK=TRUE due to faiss-cpu + PyTorch OpenMP conflict.
+Linux/Docker production unaffected. `workers/layer2b_semantic/__init__.py` sets it on Windows
+only, and FAISS is pinned to one OpenMP thread. Intel documents the setting as unsupported; a
+Layer 2b test checks HNSW results against exact numpy search under it.
+
+## Backend Docker image does not yet run Layer 2b
+
+Backend Docker image needs torch + sentence-transformers + MiniLM weights + FAISS index added.
+Deferred to pre-deployment hardening phase. Until then the Docker backend fails at start-up
+(Layer 2b refuses to start without its index and model); the local stack is the working one.
+
+## The FAISS index is not in git
+
+Severity: low. `data/processed/` is ignored, so a fresh clone must run
+`python -m training.build_l2b_index` (about 30 s on CPU, downloads the MiniLM weights once)
+before the backend or the Layer 2b tests will start.
+
+## Layer 2b frontend changes were built but not screenshotted
+
+Severity: low. The simulator node, trace details, dashboard tile and architecture page changes
+for Layer 2b pass `npm run build` and lint. No light/dark screenshots or browser interaction
+were captured in Phase B1.
+

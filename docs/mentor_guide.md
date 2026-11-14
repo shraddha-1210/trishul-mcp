@@ -95,7 +95,7 @@ the core is working end to end.
 | Docker setup | **Live** | One `docker compose up --build` runs everything |
 | Data pipeline | **Partly done** | Datasets downloaded, cleaned, deduplicated and split |
 | Layer 1 OCR / speech-to-text | Designed | Tesseract + Whisper |
-| Layer 2b Semantic | Designed | MiniLM embeddings + FAISS |
+| Layer 2b Semantic | **Live** | MiniLM embeddings + FAISS HNSW, L2 distance, block <= 0.75 |
 | Layer 3 Cross-call | Designed | Catches attacks split across responses |
 | Layer 6 Anomaly | Designed | Rate limiting / denial-of-wallet |
 | Capability tokens | Designed | 30-second scoped tokens |
@@ -282,7 +282,7 @@ For each layer: what it does, an analogy, why it exists, and why this tool.
 ### Data and ML (pipeline)
 
 - **Hugging Face `datasets`:** downloads the public attack datasets.
-- **sentence-transformers + FAISS:** for Layer 2b (designed).
+- **sentence-transformers + FAISS:** for Layer 2b (live since 2026-11-14).
 - **DeBERTa-v3:** the planned fine-tuned classifier judge.
 
 ---
@@ -363,7 +363,7 @@ For each layer: what it does, an analogy, why it exists, and why this tool.
 - **One judge, not a panel:** a single model can be fooled. The panel is the planned fix.
 - **Accuracy isn't benchmarked yet:** there are no false-positive or detection-rate numbers yet. The
   clean-traffic test set and benchmark harness are specified for a later milestone.
-- **Pattern lists age:** Layer 2a only knows 98 phrases. That's why 2b and Layer 4 exist.
+- **Pattern lists age:** Layer 2a only knows 110 phrases. That's why 2b and Layer 4 exist.
 - **Out of scope by design:** a compromised server misusing permissions it legitimately has, and
   supply-chain attacks on server code. The capability layer is designed to limit that damage.
 

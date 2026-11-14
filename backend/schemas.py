@@ -12,9 +12,10 @@ class SimulateRequest(BaseModel):
 
 
 class LayerResult(BaseModel):
-    layer: str  # "1.5", "2a", "4", ...
+    layer: str  # "1.5", "2a", "2b", "4", ...
     name: str
-    verdict: Literal["ALLOW", "BLOCK"]
+    # ESCALATE is only ever emitted by Layer 2b: "ambiguous, the judge decides".
+    verdict: Literal["ALLOW", "BLOCK", "ESCALATE"]
     latency_ms: float
     input_text: str
     output_text: str

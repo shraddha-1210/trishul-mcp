@@ -1,11 +1,13 @@
 // Mirrors backend/schemas.py. Keep in sync when the API changes.
 
 export type Verdict = "ALLOW" | "BLOCK"
+/** Per-layer verdict. ESCALATE only comes from Layer 2b: "ambiguous, the judge decides". */
+export type LayerVerdict = Verdict | "ESCALATE"
 
 export interface LayerResult {
-  layer: string // "5" | "1.5" | "2a" | "4"
+  layer: string // "5" | "1.5" | "2a" | "2b" | "4"
   name: string
-  verdict: Verdict
+  verdict: LayerVerdict
   latency_ms: number
   input_text: string
   output_text: string

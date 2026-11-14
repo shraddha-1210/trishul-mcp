@@ -18,6 +18,7 @@ export const LAYER_NAMES: Record<string, string> = {
   "5": "Schema Drift",
   "1.5": "Normalize",
   "2a": "Patterns",
+  "2b": "Semantic",
   "4": "Judge",
 }
 

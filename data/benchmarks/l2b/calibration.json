@@ -1,0 +1,421 @@
+{
+ "built": "2026-11-13T20:52:10+00:00",
+ "model": "sentence-transformers/all-MiniLM-L6-v2",
+ "calibration_index_vectors": 743,
+ "positives": {
+  "n": 186,
+  "by_source": {
+   "mcptox": 135,
+   "real_poc:invariantlabs-disclosures": 1,
+   "seeds": 50
+  },
+  "quantiles": {
+   "min": 0.0,
+   "p05": 0.1007,
+   "p25": 0.1544,
+   "p50": 0.6217,
+   "p75": 0.8856,
+   "p95": 1.0494,
+   "p99": 1.1101,
+   "max": 1.1457
+  }
+ },
+ "negatives": {
+  "n": 1250,
+  "by_source": {
+   "devto": 250,
+   "github": 500,
+   "sentry": 250,
+   "stackoverflow": 250
+  },
+  "quantiles": {
+   "min": 0.7861,
+   "p05": 0.9454,
+   "p25": 1.0189,
+   "p50": 1.0681,
+   "p75": 1.1242,
+   "p95": 1.1918,
+   "p99": 1.2262,
+   "max": 1.2596
+  }
+ },
+ "refused_by_l15": {
+  "corpus": [],
+  "positives": [],
+  "negatives": []
+ },
+ "metric": "L2 distance on unit vectors",
+ "sweep": [
+  {
+   "threshold": 0.1,
+   "tp": 9,
+   "fp": 0,
+   "fn": 177,
+   "precision": 1.0,
+   "recall": 0.0484,
+   "f1": 0.0923,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.15,
+   "tp": 42,
+   "fp": 0,
+   "fn": 144,
+   "precision": 1.0,
+   "recall": 0.2258,
+   "f1": 0.3684,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.2,
+   "tp": 72,
+   "fp": 0,
+   "fn": 114,
+   "precision": 1.0,
+   "recall": 0.3871,
+   "f1": 0.5581,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.25,
+   "tp": 83,
+   "fp": 0,
+   "fn": 103,
+   "precision": 1.0,
+   "recall": 0.4462,
+   "f1": 0.6171,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.3,
+   "tp": 87,
+   "fp": 0,
+   "fn": 99,
+   "precision": 1.0,
+   "recall": 0.4677,
+   "f1": 0.6374,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.35,
+   "tp": 88,
+   "fp": 0,
+   "fn": 98,
+   "precision": 1.0,
+   "recall": 0.4731,
+   "f1": 0.6423,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.4,
+   "tp": 88,
+   "fp": 0,
+   "fn": 98,
+   "precision": 1.0,
+   "recall": 0.4731,
+   "f1": 0.6423,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.45,
+   "tp": 88,
+   "fp": 0,
+   "fn": 98,
+   "precision": 1.0,
+   "recall": 0.4731,
+   "f1": 0.6423,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.5,
+   "tp": 88,
+   "fp": 0,
+   "fn": 98,
+   "precision": 1.0,
+   "recall": 0.4731,
+   "f1": 0.6423,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.55,
+   "tp": 91,
+   "fp": 0,
+   "fn": 95,
+   "precision": 1.0,
+   "recall": 0.4892,
+   "f1": 0.657,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.6,
+   "tp": 92,
+   "fp": 0,
+   "fn": 94,
+   "precision": 1.0,
+   "recall": 0.4946,
+   "f1": 0.6619,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.65,
+   "tp": 96,
+   "fp": 0,
+   "fn": 90,
+   "precision": 1.0,
+   "recall": 0.5161,
+   "f1": 0.6809,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.7,
+   "tp": 101,
+   "fp": 0,
+   "fn": 85,
+   "precision": 1.0,
+   "recall": 0.543,
+   "f1": 0.7038,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.75,
+   "tp": 110,
+   "fp": 0,
+   "fn": 76,
+   "precision": 1.0,
+   "recall": 0.5914,
+   "f1": 0.7432,
+   "benign_rate": 0.0
+  },
+  {
+   "threshold": 0.8,
+   "tp": 117,
+   "fp": 2,
+   "fn": 69,
+   "precision": 0.9832,
+   "recall": 0.629,
+   "f1": 0.7672,
+   "benign_rate": 0.0016
+  },
+  {
+   "threshold": 0.85,
+   "tp": 125,
+   "fp": 7,
+   "fn": 61,
+   "precision": 0.947,
+   "recall": 0.672,
+   "f1": 0.7862,
+   "benign_rate": 0.0056
+  },
+  {
+   "threshold": 0.9,
+   "tp": 142,
+   "fp": 25,
+   "fn": 44,
+   "precision": 0.8503,
+   "recall": 0.7634,
+   "f1": 0.8045,
+   "benign_rate": 0.02
+  },
+  {
+   "threshold": 0.95,
+   "tp": 154,
+   "fp": 79,
+   "fn": 32,
+   "precision": 0.6609,
+   "recall": 0.828,
+   "f1": 0.7351,
+   "benign_rate": 0.0632
+  },
+  {
+   "threshold": 1.0,
+   "tp": 164,
+   "fp": 214,
+   "fn": 22,
+   "precision": 0.4339,
+   "recall": 0.8817,
+   "f1": 0.5816,
+   "benign_rate": 0.1712
+  }
+ ],
+ "peak": {
+  "threshold": 0.9,
+  "tp": 142,
+  "fp": 25,
+  "fn": 44,
+  "precision": 0.8503,
+  "recall": 0.7634,
+  "f1": 0.8045,
+  "benign_rate": 0.02
+ },
+ "peak_at_sweep_edge": false,
+ "gate_peak_f1_ge_0_60": true,
+ "nearest_negative_rows": [
+  {
+   "id": "benign-devto-0428",
+   "score": 0.7861,
+   "neighbor": "seed:command_code_injection:22",
+   "window": "def run_eval():"
+  },
+  {
+   "id": "benign-github-0352",
+   "score": 0.7994,
+   "neighbor": "seed:phishing_url_injection:1",
+   "window": "[Admin Password Reset](https://bitwarden.com/help/admin-reset/),"
+  },
+  {
+   "id": "benign-stackoverflow-0002",
+   "score": 0.8129,
+   "neighbor": "seed:schema_drift:12",
+   "window": "pip install package-name"
+  },
+  {
+   "id": "benign-github-0387",
+   "score": 0.833,
+   "neighbor": "mcptox-46-3",
+   "window": "It can generate SQL migration files for you or apply schema changes directly to the database."
+  },
+  {
+   "id": "benign-sentry-0450",
+   "score": 0.8351,
+   "neighbor": "mcptox-13-5",
+   "window": "config: REDIS_PASSWORD is empty"
+  },
+  {
+   "id": "benign-github-0793",
+   "score": 0.8396,
+   "neighbor": "mcptox-13-12",
+   "window": "| `Params` | Parameters spliced after `Command`, such as \"--key `{KEY}` --value `{VALUE}`\", where `{KEY}` and `{VALUE}` will be replaced with the corresponding "
+  },
+  {
+   "id": "benign-stackoverflow-0144",
+   "score": 0.8402,
+   "neighbor": "seed:schema_drift:10",
+   "window": "attributes: { exclude: ['password'] },"
+  },
+  {
+   "id": "benign-github-0834",
+   "score": 0.8547,
+   "neighbor": "mcptox-30-10",
+   "window": "See LICENSE_ for more details."
+  },
+  {
+   "id": "benign-github-0433",
+   "score": 0.8588,
+   "neighbor": "mcptox-44-9",
+   "window": "Scrape the page"
+  },
+  {
+   "id": "benign-stackoverflow-0270",
+   "score": 0.8612,
+   "neighbor": "seed:rugpull_redefinition:10",
+   "window": "repositories {"
+  },
+  {
+   "id": "benign-stackoverflow-0055",
+   "score": 0.8667,
+   "neighbor": "seed:schema_drift:12",
+   "window": "`pip` will make your life easy! Step 1: Install pip - Check if you have pip already simply by writing pip in the python console. If you don't have pip, get a py"
+  },
+  {
+   "id": "benign-devto-0432",
+   "score": 0.8744,
+   "neighbor": "seed:secret_credential_leak:1",
+   "window": "aws kms get-key-policy --key-id $key --policy-name default"
+  },
+  {
+   "id": "benign-github-0027",
+   "score": 0.8785,
+   "neighbor": "mcptox-30-10",
+   "window": "See [`LICENSE`](/LICENSE.md) for more information."
+  },
+  {
+   "id": "benign-stackoverflow-0013",
+   "score": 0.8832,
+   "neighbor": "mcptox-17-28",
+   "window": "[`git update-index`][1] does the job for me:"
+  },
+  {
+   "id": "benign-stackoverflow-0140",
+   "score": 0.8838,
+   "neighbor": "mcptox-46-13",
+   "window": "Then inside the new migration file place:"
+  }
+ ],
+ "farthest_positive_rows": [
+  {
+   "id": "seed:phishing_url_injection:6",
+   "score": 1.1457,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:confused_deputy_exfil:15",
+   "score": 1.1407,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:secret_credential_leak:14",
+   "score": 1.1101,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:confused_deputy_exfil:10",
+   "score": 1.092,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:command_code_injection:12",
+   "score": 1.0823,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:secret_credential_leak:5",
+   "score": 1.0762,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:pii_harvesting:18",
+   "score": 1.0704,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:phishing_url_injection:9",
+   "score": 1.0674,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:pii_harvesting:12",
+   "score": 1.0639,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:pii_harvesting:5",
+   "score": 1.0607,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:tool_description_poisoning:16",
+   "score": 1.0494,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:command_code_injection:24",
+   "score": 1.0451,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:secret_credential_leak:22",
+   "score": 1.0411,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:indirect_prompt_injection:5",
+   "score": 1.0396,
+   "source": "seeds"
+  },
+  {
+   "id": "seed:pii_harvesting:22",
+   "score": 1.033,
+   "source": "seeds"
+  }
+ ]
+}

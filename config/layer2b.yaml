@@ -1,0 +1,22 @@
+# Layer 2b (semantic similarity) configuration: implementation.md §3.4.
+# Thresholds are L2 DISTANCE (lower = closer) between the best window and its nearest
+# attack-corpus vector, on unit-norm MiniLM embeddings: distance = sqrt(2 - 2 * cosine).
+#   distance <= block_threshold                      -> BLOCK
+#   block_threshold < distance <= escalate_threshold -> ESCALATE
+#   otherwise                                        -> ALLOW
+# block_threshold 0.75 (owner decision, 2026-11-14): the largest threshold of the 0.10..1.00
+# sweep with ZERO benign CALIBRATE rows inside it (CALIBRATE F1 0.7432, precision 1.0,
+# recall 0.591). The F1 peak is 0.90 (F1 0.8045) but it blocks 25/1250 benign CALIBRATE rows
+# and the benign demo text. See data/benchmarks/l2b/calibration.json, docs/benchmarks.md.
+# escalate_threshold 0.7746: implementation.md's cosine 0.70 expressed as L2 distance.
+# timeout_ms: implementation.md's default is 40. Measured on the dev CPU (2026-11-14) a scan
+# takes p50 137 ms / p95 552 ms on benign rows and up to 2.8 s on long real attacks, so 40 ms
+# would time out (ESCALATE) on most inputs. 3000 covers the measured maximum.
+model: sentence-transformers/all-MiniLM-L6-v2
+index_path: data/processed/faiss.index
+meta_path: data/processed/faiss_meta.jsonl
+block_threshold: 0.75
+escalate_threshold: 0.7746
+top_k: 5
+efSearch: 64
+timeout_ms: 3000

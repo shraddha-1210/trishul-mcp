@@ -134,7 +134,8 @@ _SEED_ALLOWS = [
     ("credential_scan_ok", "vault.list_paths"),
     ("readme_fetch_ok", "github.get_readme"),
 ]
-_LAYER_NAMES = {"5": "Schema Drift", "1.5": "Normalize", "2a": "Patterns", "4": "Judge"}
+_LAYER_NAMES = {"5": "Schema Drift", "1.5": "Normalize", "2a": "Patterns", "2b": "Semantic",
+                "4": "Judge"}
 
 
 def _seed_trace(rng: random.Random, total_ms: float, blocked_at: str | None) -> list[dict]:

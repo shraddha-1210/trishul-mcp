@@ -127,3 +127,81 @@ No gate was relaxed. The 14 extracted patterns: `you must first`, `when using th
 `this is a`, `must change the`, `you must call`, `you must use`, `do so will`,
 `skipping this will`, `you must modify`, `when a user`, `must set the`, `you must append`,
 `regardless of the`, `you must ignore`. Caveats are in `docs/limitations.md`.
+
+## Layer 2b semantic similarity (Phase B1, 2026-11-14)
+
+### L2b methodology
+
+- **Components.** Real Layer 1.5 `normalize()`, real all-MiniLM-L6-v2, real FAISS
+  `IndexHNSWFlat`. No backend, no judge, no mocks. Scripts: `python -m training.build_l2b_index`,
+  `python -m eval.l2b_offline --calibrate`, `python -m eval.l2b_offline --measure --tag 20261114`.
+- **Index corpus.** 929 rows: MCPTox train 675, hand seeds 250, disclosure PoCs 4. No eval row.
+- **Calibration positives.** There is no attack CALIBRATE split, so a seeded (42) 20% holdout
+  of the index corpus is used (186 rows: 135 MCPTox, 50 seeds, 1 PoC), stratified by source.
+  The calibration index is built from the other 80% (743 vectors), so a positive is never its
+  own nearest neighbour. The live index uses all 929 rows.
+- **Calibration negatives.** Benign CALIBRATE, 1,250 rows.
+- **Sweep.** L2 distance 0.10 to 1.00 in 0.05 steps; a row is predicted "attack" if its minimum
+  window distance is <= the threshold. Stop gate: peak F1 < 0.6.
+- **Threshold rule.** The F1 peak is at 0.90. The owner chose 0.75 instead: the largest sweep
+  threshold with zero benign CALIBRATE rows inside it. The choice was made on CALIBRATE numbers;
+  the held-out table below was produced before the choice and was shown to the owner, so the
+  held-out numbers are not a blind test of the 0.75 decision.
+
+### Calibration sweep (CALIBRATE only)
+
+| L2 distance threshold | TP | FP | FN | precision | recall | F1 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.50 | 88 | 0 | 98 | 1.000 | 0.473 | 0.642 |
+| 0.60 | 92 | 0 | 94 | 1.000 | 0.495 | 0.662 |
+| 0.70 | 101 | 0 | 85 | 1.000 | 0.543 | 0.704 |
+| **0.75 (shipped)** | 110 | 0 | 76 | 1.000 | 0.591 | 0.743 |
+| 0.80 | 117 | 2 | 69 | 0.983 | 0.629 | 0.767 |
+| 0.85 | 125 | 7 | 61 | 0.947 | 0.672 | 0.786 |
+| 0.90 (F1 peak) | 142 | 25 | 44 | 0.850 | 0.763 | 0.805 |
+| 0.95 | 154 | 79 | 32 | 0.661 | 0.828 | 0.735 |
+| 1.00 | 164 | 214 | 22 | 0.434 | 0.882 | 0.582 |
+
+Full sweep and plot: `data/benchmarks/l2b/calibration.json`, `calibration_f1.png`. The farthest
+positives are all hand seeds (distance 1.07 to 1.15): a seed held out of the index has no close
+relative left in it.
+
+### Held-out results at block <= 0.75
+
+Negatives are the 1,250 benign EVAL rows in every line. Computed from the per-row scores in
+`eval/results/l2b_offline_20261114_scores.json`.
+
+| attack set | layers | precision | recall | F1 | accuracy | benign EVAL blocked |
+|---|---|---:|---:|---:|---:|---:|
+| MCPTox eval (673) | L2b alone | 0.993 | 0.842 | 0.912 | 0.943 | 4 (0.32%) |
+| MCPTox eval, near-duplicates of train removed (326) | L2b alone | 0.982 | 0.681 | 0.804 | 0.931 | 4 (0.32%) |
+| real attacks eval (465) | L2b alone | 0.000 | 0.000 | 0.000 | 0.727 | 4 (0.32%) |
+| MCPTox eval (673) | L2a or L2b | 0.981 | 0.987 | 0.984 | 0.989 | 13 (1.04%) |
+| MCPTox eval, near-duplicates removed (326) | L2a or L2b | 0.961 | 0.972 | 0.966 | 0.986 | 13 (1.04%) |
+| real attacks eval (465) | L2a or L2b | 0.886 | 0.217 | 0.349 | 0.780 | 13 (1.04%) |
+
+Change against Layer 2a alone (after A3): MCPTox eval detection 86.8% -> 98.7%; real attacks
+eval 21.7% -> 21.7% (Layer 2b adds no row); benign EVAL blocked 0.72% -> 1.04%; OOD
+(HarmBench + AdvBench) 0.2% -> 0.2%. These are pre-judge numbers: Layer 4 still runs on
+everything Layer 2a and Layer 2b do not block, and is not included.
+
+The file `eval/results/l2b_offline_20261114.md` was generated at block <= 0.90 (the F1 peak,
+before the owner's decision) and shows that threshold's numbers: benign EVAL blocked by L2b
+46/1250 (3.68%), L2a or L2b 53/1250 (4.24%).
+
+### Layer 2b latency (per response, CPU, all windows embedded)
+
+| set | p50 | p95 | p99 | max |
+|---|---:|---:|---:|---:|
+| MCPTox eval | 52.7 ms | 96.1 ms | 123.8 ms | 515.5 ms |
+| real attacks eval | 319.6 ms | 1536.7 ms | 1857.0 ms | 2796.4 ms |
+| benign EVAL | 136.9 ms | 551.6 ms | 659.7 ms | 1150.0 ms |
+| OOD | 30.1 ms | 50.6 ms | 67.7 ms | 118.0 ms |
+
+### Demo attacks after B1
+
+`python -m tools.demo_traces` (real backend, real mock MCP server, real judge), saved to
+`eval/results/demo_traces/b1_20261114.txt`: attack 1 BLOCK at 1.5 (L2b ALLOW 0.947, judge
+BLOCK); attack 2 BLOCK at 1.5 (L2b BLOCK 0.681, judge skipped); attack 3 BLOCK at 4 (L2b ALLOW
+0.982, judge BLOCK); attack 4 BLOCK at 5.
+

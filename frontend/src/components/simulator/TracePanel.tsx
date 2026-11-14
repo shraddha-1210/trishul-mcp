@@ -123,6 +123,22 @@ function LayerDetails({ layer }: { layer: LayerResult }) {
       </div>
     )
   }
+  if (layer.layer === "2b") {
+    if (d.top_distance === undefined || d.top_distance === null) {
+      return d.error ? <Detail label="error" value={String(d.error)} /> : null
+    }
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Detail
+          label="L2 distance"
+          value={`${String(d.top_distance)} (block <= ${String(d.block_threshold)}, escalate <= ${String(d.escalate_threshold)})`}
+        />
+        <Detail label="nearest attack" value={`${String(d.neighbor_id)} [${String(d.neighbor_class)}]`} />
+        <Detail label="windows" value={String(d.n_windows)} />
+        {Boolean(d.window_text) && <Snippet label="Closest window" text={String(d.window_text)} />}
+      </div>
+    )
+  }
   if (layer.layer === "4") {
     return (
       <div className="flex flex-col gap-1.5">
@@ -140,6 +156,7 @@ function LayerDetails({ layer }: { layer: LayerResult }) {
 function TraceRow({ layer }: { layer: LayerResult }) {
   const [open, setOpen] = useState(false)
   const blocked = layer.verdict === "BLOCK"
+  const escalated = layer.verdict === "ESCALATE"
   return (
     <div className="border-b last:border-b-0">
       <button
@@ -156,7 +173,11 @@ function TraceRow({ layer }: { layer: LayerResult }) {
         <span
           className={cn(
             "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-            blocked ? "bg-block-soft text-block" : "bg-allow-soft text-allow",
+            blocked
+              ? "bg-block-soft text-block"
+              : escalated
+                ? "bg-amber-soft text-amber"
+                : "bg-allow-soft text-allow",
           )}
         >
           {layer.verdict}

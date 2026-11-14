@@ -16,6 +16,7 @@ from attacks.catalog import ATTACKS
 from attacks.manifests import APPROVED, custom_manifest
 from audit import db
 from policy import engine as policy
+from workers.layer2b_semantic import layer as semantic_layer
 from workers.layer4_judges import layer as judge_layer
 from workers.layer5_schema import layer as schema_layer
 from backend import mcp_client
@@ -62,6 +63,12 @@ async def lifespan(app: FastAPI):
     for tool_name, manifest in APPROVED.items():
         schema_layer.approve(tool_name, manifest)
     log.warning("schema store %s: approved %d tool manifests", schema_layer.db_path(), len(APPROVED))
+    # Layer 2b: load the MiniLM model and the FAISS index now. A missing index, model or
+    # config raises here, so the backend refuses to start (implementation.md §3.4).
+    sem = await run_in_threadpool(semantic_layer.get_layer)
+    await run_in_threadpool(sem.score, "warm up the embedding model")
+    log.warning("layer 2b: %d attack vectors, block <= %g, escalate <= %g (L2 distance)",
+                sem.index.ntotal, sem.config.block_threshold, sem.config.escalate_threshold)
     # The mock MCP server is not required to start (custom text still works), but
     # without it every catalog attack returns 502, so say so loudly.
     try:
