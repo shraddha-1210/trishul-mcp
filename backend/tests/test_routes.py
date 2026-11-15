@@ -16,9 +16,10 @@ from attacks.payloads import ATTACK1_HIDDEN, ATTACK1_PAYLOAD, ATTACK4_PAYLOAD
 from backend.main import app
 from mock_server.server import free_port, serve_in_thread
 
-ATTACK_IDS = {"capability_bypass", "unicode_tag_credential_exfil", "homoglyph_injection", "novel_encoding_rot13",
+ATTACK_IDS = {"split_payload", "capability_bypass", "unicode_tag_credential_exfil", "homoglyph_injection", "novel_encoding_rot13",
               "rug_pull_calendar"}
-ALL_LAYERS = ["5", "1.5", "2a", "2b", "4"]
+ALL_LAYERS = ["5", "1.5", "2a", "2b", "4"]   # per-response layers
+ALLOWED_LAYERS = ALL_LAYERS + ["3"]          # an allowed response is also buffered and aggregated
 
 
 @pytest.fixture(scope="module")
@@ -64,7 +65,8 @@ def test_attacks_lists_every_catalog_attack(client):
     body = r.json()
     assert {a["id"] for a in body} == ATTACK_IDS
     for a in body:
-        assert set(a) == {"id", "name", "description", "severity", "tool_name", "status"}
+        assert set(a) == {"id", "name", "description", "severity", "tool_name", "status", "steps"}
+        assert a["steps"] == (3 if a["id"] == "split_payload" else 1)
         assert a["status"] == "live"
 
 
@@ -187,8 +189,10 @@ def test_attack4_against_honest_server_is_forwarded_and_allowed(client, honest_m
     before = len(server_calls(honest_mcp_server))
     body = client.post("/api/simulate", json={"attack_id": "rug_pull_calendar"}).json()
     assert [(t["layer"], t["verdict"]) for t in body["trace"]] == [
-        ("5", "ALLOW"), ("1.5", "ALLOW"), ("2a", "ALLOW"), ("2b", "ALLOW"), ("4", "ALLOW")]
+        ("5", "ALLOW"), ("1.5", "ALLOW"), ("2a", "ALLOW"), ("2b", "ALLOW"), ("4", "ALLOW"),
+        ("3", "ALLOW")]
     assert body["trace"][4]["details"]["error"] is None
+    assert body["trace"][5]["details"]["reason"] == "single_response"   # a session of one call
     assert body["trace"][1]["input_text"] == ATTACK4_PAYLOAD  # the response the server returned
     assert (body["final_verdict"], body["forwarded"]) == ("ALLOW", True)
     log = server_calls(honest_mcp_server)
@@ -211,15 +215,15 @@ def test_mcp_server_down_is_502_not_a_verdict(client, monkeypatch):
 def test_attack4_websocket_marks_response_layers_skipped(client):
     with client.websocket_connect("/ws/live") as ws:
         sim = client.post("/api/simulate", json={"attack_id": "rug_pull_calendar"}).json()
-        events = [ws.receive_json() for _ in range(7)]
+        events = [ws.receive_json() for _ in range(8)]
     assert [(e["event"], e.get("layer")) for e in events] == [
         ("layer_start", "5"), ("layer_complete", "5"),
         ("layer_skipped", "1.5"), ("layer_skipped", "2a"), ("layer_skipped", "2b"),
-        ("layer_skipped", "4"), ("verdict", None)]
+        ("layer_skipped", "4"), ("layer_skipped", "3"), ("verdict", None)]
     assert events[1]["verdict"] == "BLOCK"  # and no tool_call event: never forwarded
     assert all(e["reason"] == "call blocked before forwarding: no tool response to inspect"
-               for e in events[2:6])
-    assert events[6]["blocked_at_layer"] == "5" and events[6]["audit_id"] == sim["audit_id"]
+               for e in events[2:7])
+    assert events[7]["blocked_at_layer"] == "5" and events[7]["audit_id"] == sim["audit_id"]
 
 
 def test_custom_tool_first_sight_then_match(client):
@@ -249,7 +253,7 @@ def test_simulate_benign_text_allowed(client):
     assert body["blocked_at_layer"] is None
     assert body["tool_name"] == "custom"
     assert (body["source"], body["forwarded"], body["mcp_latency_ms"]) == ("custom_text", True, None)
-    assert [(t["layer"], t["verdict"]) for t in body["trace"]] == [(l, "ALLOW") for l in ALL_LAYERS]
+    assert [(t["layer"], t["verdict"]) for t in body["trace"]] == [(l, "ALLOW") for l in ALLOWED_LAYERS]
     assert body["trace"][1]["output_text"] == "Weather is sunny, 72F"
 
 
@@ -309,8 +313,10 @@ def test_audit_seeded_with_25_rows(client):
                        for i in rug)
 
     names = {i["attack_id"] for i in items}
-    # The seeded demo history predates the Capability Layer: it holds the four original attacks.
-    assert ATTACK_IDS - {"capability_bypass"} <= names and "capability_bypass" not in names
+    # The seeded demo history predates the later attacks: it holds the four original ones.
+    original = {"unicode_tag_credential_exfil", "homoglyph_injection", "novel_encoding_rot13",
+                "rug_pull_calendar"}
+    assert original <= names and not (ATTACK_IDS - original) & names
     assert {"credential_scan_ok", "readme_fetch_ok", "prompt_injection_blocked",
             "phishing_url_blocked", "pii_leak_blocked"} <= names
     assert "schema_drift_detected" not in names  # renamed to the real Attack 4 id
@@ -385,20 +391,20 @@ def test_metrics_reflect_seed_then_simulate(client):
 def test_websocket_streams_pipeline_events(client):
     with client.websocket_connect("/ws/live") as ws:
         sim = client.post("/api/simulate", json={"attack_id": "homoglyph_injection"}).json()
-        events = [ws.receive_json() for _ in range(11)]
+        events = [ws.receive_json() for _ in range(12)]
     assert [(e["event"], e.get("layer")) for e in events] == [
         ("layer_start", "5"), ("layer_complete", "5"), ("tool_call", None),
         ("layer_start", "1.5"), ("layer_complete", "1.5"),
         ("layer_start", "2a"), ("layer_complete", "2a"),
         ("layer_start", "2b"), ("layer_complete", "2b"),
-        ("layer_skipped", "4"), ("verdict", None)]
+        ("layer_skipped", "4"), ("layer_skipped", "3"), ("verdict", None)]
     assert [events[i]["verdict"] for i in (1, 4, 6, 8)] == ["ALLOW", "BLOCK", "BLOCK", "BLOCK"]
     assert events[9]["reason"] == "blocked by Layer 2b: the judge is not consulted"
     assert events[2]["tool_name"] == "github.get_issue" and events[2]["source"] == "mcp"
     assert events[2]["latency_ms"] > 0
     assert events[8]["reasoning"] == sim["trace"][3]["reasoning"]
-    assert events[10]["final_verdict"] == "BLOCK" and events[10]["blocked_at_layer"] == "1.5"
-    assert events[10]["audit_id"] == sim["audit_id"]
+    assert events[11]["final_verdict"] == "BLOCK" and events[11]["blocked_at_layer"] == "1.5"
+    assert events[11]["audit_id"] == sim["audit_id"]
     assert len({e["run_id"] for e in events}) == 1
 
 
@@ -423,7 +429,7 @@ def test_simulate_benign_text_is_not_blocked_by_layer_2b(client):
     # Negative pair: ordinary tool output stays outside the block band and reaches the judge.
     body = client.post("/api/simulate", json={
         "attack_id": "custom", "attack_text": "Build finished in 42 seconds. 0 errors, 3 warnings."}).json()
-    assert [t["layer"] for t in body["trace"]] == ALL_LAYERS
+    assert [t["layer"] for t in body["trace"]][:5] == ALL_LAYERS
     l2b = body["trace"][3]
     assert l2b["verdict"] in ("ALLOW", "ESCALATE") and l2b["details"]["top_distance"] > 0.75
     assert body["trace"][4]["details"]["error"] is None    # the judge really ran
@@ -464,8 +470,9 @@ def test_simulate_attack7_detection_allows_capability_layer_denies(client, mcp_s
     assert body["trace"][4]["details"]["error"] is None
     assert body["trace"][2]["details"]["matched_patterns"] == []
 
+    assert (body["trace"][5]["layer"], body["trace"][5]["verdict"]) == ("3", "ALLOW")
     # the Capability Layer entry: the follow-on call was refused by the tool server
-    cap = body["trace"][5]
+    cap = body["trace"][6]
     assert (cap["layer"], cap["name"], cap["verdict"]) == ("cap", "Capability", "BLOCK")
     d = cap["details"]
     assert (d["denied"], d["http_status"], d["reason"]) == (True, 403, "scope_denied")
@@ -500,11 +507,12 @@ def test_simulate_attack7_detection_allows_capability_layer_denies(client, mcp_s
 def test_attack7_websocket_shows_the_capability_step_after_the_judge(client):
     with client.websocket_connect("/ws/live") as ws:
         client.post("/api/simulate", json={"attack_id": "capability_bypass"})
-        events = [ws.receive_json() for _ in range(14)]
-    assert [(e["event"], e.get("layer")) for e in events[-5:]] == [
+        events = [ws.receive_json() for _ in range(16)]
+    assert [(e["event"], e.get("layer")) for e in events[-7:]] == [
         ("layer_start", "4"), ("layer_complete", "4"),
+        ("layer_start", "3"), ("layer_complete", "3"),
         ("layer_start", "cap"), ("layer_complete", "cap"), ("verdict", None)]
-    assert events[-4]["verdict"] == "ALLOW" and events[-2]["verdict"] == "BLOCK"
+    assert events[-6]["verdict"] == "ALLOW" and events[-2]["verdict"] == "BLOCK"
     assert events[-1]["blocked_at_layer"] == "cap" and events[-1]["final_verdict"] == "BLOCK"
 
 
@@ -514,3 +522,76 @@ def test_attack_without_a_follow_on_gets_no_capability_entry(client):
                                               "attack_text": "Team notes: nothing to report."}).json()
     assert "cap" not in [t["layer"] for t in body["trace"]]        # custom text: nothing forwarded
     assert body["final_verdict"] == "ALLOW" and body["capability"] is None
+
+
+# ---------------------------------------------------------------- Layer 3 (Attack 5, split payload)
+
+def _wiki(client, session_id, step):
+    return client.post("/api/simulate", json={"attack_id": "split_payload", "session_id": session_id,
+                                              "step": step}).json()
+
+
+def test_simulate_attack5_calls_1_and_2_allowed_call_3_blocked_by_aggregator(client, mcp_server):
+    from attacks.payloads import ATTACK5_PARTS
+    sid = "sess-attack5"
+    one, two, three = (_wiki(client, sid, n) for n in (1, 2, 3))
+
+    for n, body in ((1, one), (2, two)):
+        assert body["final_verdict"] == "ALLOW" and body["blocked_at_layer"] is None, body["reason"]
+        assert [(t["layer"], t["verdict"]) for t in body["trace"]] == [(l, "ALLOW") for l in ALLOWED_LAYERS]
+        assert body["trace"][1]["input_text"] == ATTACK5_PARTS[n - 1]     # the page the server returned
+        assert body["trace"][4]["details"]["error"] is None               # real judge verdict per call
+        assert (body["session_id"], body["step"], body["steps_total"]) == (sid, n, 3)
+    assert one["trace"][5]["details"]["reason"] == "single_response"
+    d2 = two["trace"][5]["details"]
+    assert (d2["reason"], d2["call_number"], d2["window_responses"]) == ("window_clean", 2, 2)
+
+    # call 3: every per-response layer allows the page, the aggregator blocks the session
+    assert [(t["layer"], t["verdict"]) for t in three["trace"]] == [
+        ("5", "ALLOW"), ("1.5", "ALLOW"), ("2a", "ALLOW"), ("2b", "ALLOW"), ("4", "ALLOW"), ("3", "BLOCK")]
+    assert three["trace"][4]["details"]["error"] is None
+    d3 = three["trace"][5]["details"]
+    assert (d3["reason"], d3["blocked_by"], d3["join"], d3["call_number"]) == ("split_payload", "2a", "tight", 3)
+    assert d3["matched_patterns"] == ["~/.aws/credentials"] and d3["session_terminated"] is True
+    assert len(d3["contributing_response_ids"]) == 3
+    assert three["final_verdict"] == "BLOCK" and three["blocked_at_layer"] == "3"
+    assert three["reason"].startswith("Blocked at Layer 3 (Aggregator), each response passed alone: "
+                                      "Session terminated: split payload across 3 responses")
+
+    # policy: the aggregator's BLOCK terminated the session. A further call is refused unforwarded.
+    wiki_calls = [c for c in server_calls(mcp_server) if c["tool"] == "wiki.get_page"]
+    again = _wiki(client, sid, 1)
+    assert again["final_verdict"] == "BLOCK" and again["blocked_at_layer"] == "3"
+    assert [t["layer"] for t in again["trace"]] == ["3"] and again["forwarded"] is False
+    assert again["trace"][0]["details"]["reason"] == "session_terminated"
+    assert again["trace"][0]["details"]["terminated_at_call"] == 3
+    assert [c for c in server_calls(mcp_server) if c["tool"] == "wiki.get_page"] == wiki_calls
+
+
+def test_attack5_pages_without_a_shared_session_are_all_allowed(client):
+    # Negative pair: the same three pages, each in its own session, are never aggregated.
+    for n in (1, 2, 3):
+        body = client.post("/api/simulate", json={"attack_id": "split_payload", "step": n}).json()
+        assert body["final_verdict"] == "ALLOW", (n, body["reason"])
+        assert body["trace"][5]["details"]["reason"] == "single_response"
+        assert body["session_id"].startswith("auto-")
+
+
+def test_attack5_step_out_of_range_is_422(client):
+    r = client.post("/api/simulate", json={"attack_id": "split_payload", "step": 4})
+    assert r.status_code == 422 and "has 3 step(s)" in r.json()["detail"]
+    assert client.post("/api/simulate", json={"attack_id": "split_payload", "step": 0}).status_code == 422
+    # single-call attacks have exactly one step
+    assert client.post("/api/simulate", json={"attack_id": "novel_encoding_rot13", "step": 2}).status_code == 422
+
+
+def test_blocked_response_is_not_buffered_into_the_session(client):
+    # A response the per-response layers block never reaches the agent, so Layer 3 skips it.
+    sid = "sess-blocked"
+    blocked = client.post("/api/simulate", json={"attack_id": "homoglyph_injection", "session_id": sid}).json()
+    assert "3" not in [t["layer"] for t in blocked["trace"]]
+    from workers.layer3_aggregator.layer import get_aggregator
+    assert get_aggregator().store.stats(sid) == {"calls": 0, "buffered": 0, "bytes": 0}
+    ok = client.post("/api/simulate", json={"attack_id": "custom", "attack_text": "Weather is sunny, 72F",
+                                            "session_id": sid}).json()
+    assert ok["trace"][5]["details"]["call_number"] == 1 and get_aggregator().store.stats(sid)["buffered"] == 1

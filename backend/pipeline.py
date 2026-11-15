@@ -1,13 +1,18 @@
 """Inspection pipeline: runs the layers in order and emits live events.
 
 Layer 5 (request side: is the tool manifest still the approved one?) ->
-Layer 1.5 -> Layer 2a -> Layer 2b -> Layer 4 (response side).
+Layer 1.5 -> Layer 2a -> Layer 2b -> Layer 4 -> Layer 3 (response side).
 The final ALLOW/BLOCK is made by policy/engine.py from the returned trace.
 
 Layer 2b (semantic similarity) is the one response-side layer that terminates the run:
 a Layer 2b BLOCK skips Layer 4. Layer 2b ESCALATE and ALLOW both still run Layer 4
 (owner decision 2026-11-13: Layer 2b never lets a response skip the judge). Layers 1.5
 and 2a still do not terminate, so the simulator shows every layer's view.
+
+Layer 3 (cross-call aggregator) runs last and only for a response that no per-response
+layer blocked: an allowed response is what the agent will read, so it is sealed into the
+session buffer and the session window is rescanned. A blocked response never reaches the
+agent and is not buffered. The aggregator's verdict is its own trace entry.
 
 The tool response is fetched (the call is "forwarded") only after Layer 5
 passes, and a tool_call event marks that moment. A Layer 5 BLOCK stops the run:
@@ -30,6 +35,7 @@ from backend.schemas import LayerResult
 from workers.layer1_5_normalize.layer import NormalizationError, normalize
 from workers.layer2a_patterns.layer import PatternScanError, scan
 from workers.layer2b_semantic import layer as semantic
+from workers.layer3_aggregator import layer as aggregator
 from workers.layer4_judges.layer import MODEL as JUDGE_MODEL
 from workers.layer4_judges.layer import judge
 from workers.layer5_schema import layer as schema
@@ -44,6 +50,8 @@ class ToolContext:
     tool_name: str
     tool_description: str
     manifest: dict  # manifest served at call time
+    session_id: str = ""   # Layer 3 aggregates the responses of one session
+    response_id: str = ""  # unique id of this response inside the session
 
 
 def run_layer_5(text: str, ctx: ToolContext) -> LayerResult:
@@ -205,12 +213,33 @@ def run_layer_4(text: str, ctx: ToolContext) -> LayerResult:
     )
 
 
+def run_layer_3(text: str, ctx: ToolContext) -> LayerResult:
+    r = aggregator.get_aggregator().check(ctx.session_id, ctx.response_id, text)
+    return LayerResult(
+        layer="3", name="Aggregator", verdict=r.verdict,
+        latency_ms=round(r.latency_ms, 3),
+        input_text=text, output_text=text, reasoning=r.reasoning,
+        details={
+            "reason": r.reason, "session_id": ctx.session_id, "call_number": r.call_number,
+            "window_responses": r.window_responses,
+            "contributing_response_ids": r.contributing_response_ids,
+            "blocked_by": r.blocked_by, "join": r.join,
+            "matched_patterns": r.matched_patterns,
+            "reassembled_distance": r.reassembled_distance,
+            "judge_reasoning": r.judge_reasoning, "sub_layers": r.sub_layers,
+            "session_terminated": r.session_terminated,
+            "error": r.reason if r.verdict == "ESCALATE" or r.reason == "buffer_integrity_error" else None,
+        },
+    )
+
+
 LAYERS: list[tuple[str, str, Callable[[str, ToolContext], LayerResult]]] = [
     ("5", "Schema Drift", run_layer_5),
     ("1.5", "Normalize", lambda text, ctx: run_layer_1_5(text)),
     ("2a", "Patterns", lambda text, ctx: run_layer_2a(text)),
     ("2b", "Semantic", lambda text, ctx: run_layer_2b(text)),
     ("4", "Judge", run_layer_4),
+    ("3", "Aggregator", run_layer_3),
 ]
 
 
@@ -239,6 +268,12 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
             tool_call_ms = round((time.perf_counter() - t0) * 1000, 3)
             await emit({"event": "tool_call", "tool_name": ctx.tool_name, "source": source,
                         "run_id": run_id, "attack_id": attack_id, "latency_ms": tool_call_ms})
+        if layer_id == "3" and any(lr.verdict == "BLOCK" for lr in trace):
+            # A blocked response never reaches the agent: it is not buffered or aggregated.
+            await emit({"event": "layer_skipped", "layer": layer_id, "name": name,
+                        "run_id": run_id, "attack_id": attack_id,
+                        "reason": "response blocked: it never reaches the agent, so it is not buffered"})
+            continue
         await emit({"event": "layer_start", "layer": layer_id, "name": name,
                     "run_id": run_id, "attack_id": attack_id})
         result = await run_in_threadpool(fn, current or "", ctx)

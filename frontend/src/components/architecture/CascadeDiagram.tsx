@@ -26,9 +26,8 @@ const GRAPH = `flowchart LR
   l2a --> l2b
   l2b --> l4
   l2b -- BLOCK --> policy
-  l2b -.-> l3
-  l3 -.-> policy
-  l4 --> policy
+  l4 --> l3
+  l3 --> policy
   l5 -- drift = BLOCK --> policy
   l6 -.-> policy
   policy --> audit
@@ -41,8 +40,8 @@ const GRAPH = `flowchart LR
   classDef designed fill:#f59e0b,stroke:#92400e,color:#1c1206
   classDef enterprise fill:#3b82f6,stroke:#1e40af,color:#f8fafc
   classDef plain fill:transparent,stroke:#71717a
-  class l15,l2a,l2b,l4,l5,policy,audit,cap live
-  class l3,l6 designed
+  class l15,l2a,l2b,l3,l4,l5,policy,audit,cap live
+  class l6 designed
   class hmac enterprise
   class agent,tool,delivered plain
 `

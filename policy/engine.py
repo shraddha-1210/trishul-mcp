@@ -51,6 +51,9 @@ def decide(trace: list[LayerResult],
 
 
 def _block_reason(lr: LayerResult, earlier: list[LayerResult]) -> str:
+    if lr.layer == "3":
+        # Every per-response layer allowed this response; the block is on the reassembled session.
+        return f"Blocked at Layer 3 (Aggregator), each response passed alone: {lr.reasoning}"
     if lr.layer == "cap":
         # Not a detection: every detection layer allowed the response and the tool server
         # refused the follow-on call the agent then attempted.

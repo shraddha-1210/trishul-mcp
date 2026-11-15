@@ -53,4 +53,26 @@ Newest phase last. Commits are local only; nothing has been pushed.
   - Dashboard capability card, simulator node and architecture status build; no screenshots taken.
   - A test still rewrites the timestamp in `data/benchmarks/benign/manifest.json`; restored before commit.
 
-## Phases B2, B3, D1, D3, A (L1 OCR), E1, E2, F: NOT STARTED
+## Phase B2 (Layer 3 cross-call aggregator): COMPLETE
+- Key metric: Attack 5 (`split_payload`): calls 1 and 2 ALLOW at every layer including the judge and
+  the aggregator; at call 3 every per-response layer still ALLOWs and the aggregator BLOCKs (Layer 2a
+  on the tight join, pattern `~/.aws/credentials`); final verdict BLOCK at `3`, session terminated.
+  There is no split-payload corpus, so there is no detection rate.
+- Commit SHA: see `git log` (the "Phase B2" commit, directly after 234788d)
+- Tests: full suite, one run on 2026-11-15, 15 min 05 s: 339 passed, 1 failed, 1 xfailed. The failure
+  is `workers/layer5_schema/tests/test_layer.py::test_latency_p95_under_2ms` (p95 5.1 ms vs 2 ms under
+  full-suite load, the same load-sensitive test noted in B1). Run alone straight after it passed 3 of
+  3 times (p95 1.1 to 1.2 ms). Layer 5 code is untouched in B2. Not changed.
+- Demo attacks: 1 to 4 still BLOCK at 1.5, 1.5, 4, 5; Attack 7 still BLOCK at `cap`
+  (`eval/results/demo_traces/b2_20261115.txt`; the first B2 trace is `b2_20261114.txt`).
+- Notes:
+  - Timeline: code, tests, docs and the first trace were written on 2026-11-14; the session ended
+    before the full suite and the commit. Verified and committed on 2026-11-15.
+  - AES-256-GCM buffer in memory, one random key per session, destroyed with the session.
+  - The rescan runs on every buffered response, as `implementation.md` §3.5 specifies, not on the
+    prompt's "5 calls or 10 KB" default (a three-call attack would never be rescanned under it).
+  - Each call after the first in a session costs one extra judge call (about 9 s here).
+  - Frontend: aggregator node, trace details, three-call firing of Attack 5; builds and lints. No
+    screenshots taken.
+
+## Phases B3, D1, D3, A (L1 OCR), E1, E2, F: NOT STARTED

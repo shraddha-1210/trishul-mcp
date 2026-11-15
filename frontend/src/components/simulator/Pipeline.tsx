@@ -5,6 +5,7 @@ import {
   FileSearch,
   Fingerprint,
   KeyRound,
+  Layers,
   Radar,
   type LucideIcon,
   ScanLine,
@@ -35,6 +36,7 @@ const NODES: NodeDef[] = [
   { key: "layer:2a", label: "L2a", sub: "Patterns", icon: FileSearch },
   { key: "layer:2b", label: "L2b", sub: "Semantic", icon: Radar },
   { key: "layer:4", label: "L4", sub: "Judge", icon: Brain },
+  { key: "layer:3", label: "L3", sub: "Session", icon: Layers },
   { key: "layer:cap", label: "Cap", sub: "Token scope", icon: KeyRound },
   { key: "verdict", label: "Verdict", icon: ShieldCheck },
 ]

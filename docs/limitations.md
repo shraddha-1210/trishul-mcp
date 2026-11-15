@@ -161,3 +161,43 @@ additional reasons.
 Severity: low. The dashboard capability card, the simulator's capability node, the Attack 7
 card and the architecture status pass `npm run build`. No screenshots or browser interaction
 were captured in Phase C.
+
+## Layer 3: no benchmark, one hand-built attack
+
+Severity: high. The aggregator is verified on one hand-crafted split payload and two small
+hand-written variants. There is no split-payload corpus, so its detection rate and its false
+positive rate on real multi-call sessions are unmeasured. The benign check is three short
+responses in one session.
+
+## Layer 3: it catches what Layers 2a, 2b or the judge catch on the joined text, nothing more
+
+Severity: medium. Attack 5 is caught because the joined text contains a Layer 2a pattern. A
+split whose joined text matches no pattern and is far from the Layer 2b corpus depends on the
+judge reading several joined responses, which is untested beyond the cases above. Splits wider
+than 8 responses, slower than 300 seconds, or interleaved across sessions are not seen.
+
+## Layer 3: sessions are whatever the caller says they are
+
+Severity: medium. `session_id` is supplied by the client. A caller that omits it or changes it
+per call is never aggregated. There is no binding between a session and an agent identity.
+
+## Layer 3: one extra judge call per response after the first
+
+Severity: medium (cost). In a session with two or more allowed responses, every further call
+adds a judge call on the joined window (8.4 s measured), roughly doubling latency.
+
+## Layer 3: an unavailable aggregator blocks instead of escalating
+
+Severity: low. The specification says ESCALATE on `aggregator_unavailable`. The policy engine
+has no hold-for-review lane, so that ESCALATE fails closed to BLOCK.
+
+## Layer 3: buffer and keys are in memory
+
+Severity: low. Sessions do not survive a backend restart and are not shared between backend
+replicas. `aes_key_source` (specification: "local_keystore") is not implemented; keys are
+generated in process and never persisted.
+
+## Layer 3: frontend changes built but not screenshotted
+
+Severity: low. The simulator fires Attack 5 as three calls in one session and shows the
+aggregator node; this passes `npm run build`. No screenshots or browser interaction were captured.

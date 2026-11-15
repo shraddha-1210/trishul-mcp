@@ -96,7 +96,7 @@ the core is working end to end.
 | Data pipeline | **Partly done** | Datasets downloaded, cleaned, deduplicated and split |
 | Layer 1 OCR / speech-to-text | Designed | Tesseract + Whisper |
 | Layer 2b Semantic | **Live** | MiniLM embeddings + FAISS HNSW, L2 distance, block <= 0.75 |
-| Layer 3 Cross-call | Designed | Catches attacks split across responses |
+| Layer 3 Cross-call | **Live** | Encrypted per-session buffer; rescans the joined responses and ends the session on a block |
 | Layer 6 Anomaly | Designed | Rate limiting / denial-of-wallet |
 | Capability tokens | **Live** | 30-second Ed25519 tokens scoped to one tool call; the tool server refuses anything else (401 / 403) |
 | Rust reference monitor | Designed | Enforcement core. Today the Python backend plays this role |

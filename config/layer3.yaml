@@ -1,0 +1,10 @@
+# Layer 3 (cross-call aggregator) configuration: implementation.md §3.5.
+# window_size, ttl_seconds and max_buffer_bytes_per_session are the specification defaults.
+# The reassembled text is rescanned on every buffered response (specification step 2).
+# The block decision reuses the live Layer 2a patterns and the calibrated Layer 2b threshold
+# in config/layer2b.yaml, so there is no separate reassembly_threshold here.
+window_size: 8
+ttl_seconds: 300
+max_buffer_bytes_per_session: 1000000
+# Owner instruction (2026-11-13): the rescan cascade also ends with the Layer 4 judge.
+rescan_with_judge: true

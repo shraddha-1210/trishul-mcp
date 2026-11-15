@@ -3,6 +3,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   FileDiff,
+  Layers,
   type LucideIcon,
   Radar,
   Regex,
@@ -26,11 +27,12 @@ import { CAPABILITIES, type LayerStatus } from "@/layout/nav"
 import { useMetricsStore } from "@/stores/metrics"
 
 const REFRESH_MS = 5000
-const HEALTH_LAYERS = ["1.5", "2a", "2b", "4", "5"]
+const HEALTH_LAYERS = ["1.5", "2a", "2b", "3", "4", "5"]
 const LAYER_ICONS: Record<string, LucideIcon> = {
   "1.5": ScanText,
   "2a": Regex,
   "2b": Radar,
+  "3": Layers,
   "4": Scale,
   "5": FileDiff,
 }

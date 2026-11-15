@@ -69,6 +69,19 @@ export const LAYER_DOCS: LayerDoc[] = [
     note: "Block threshold 0.75 (L2 distance), calibrated to zero benign blocks on the calibration split. It adds almost nothing on real-world attacks outside its corpus; see docs/limitations.md.",
   },
   {
+    anchor: "layer-3",
+    title: "Layer 3 — Cross-Call Aggregator",
+    status: "live",
+    statsKey: "3",
+    purpose:
+      "Catches a payload split across several responses of one session, where every response passes alone. Each allowed response is sealed into the session buffer, the last 8 are reassembled, and the reassembled text is rescanned by Layers 1.5, 2a, 2b and the judge. A block ends the session.",
+    contract:
+      "check(session_id, response_id, canonical_text) -> {verdict, reason, blocked_by, join, matched_patterns, contributing_response_ids}",
+    tool: "Per-session AES-256-GCM buffer (in memory) + rescan of the reassembled window",
+    toolWhy: "the buffer holds attacker-controlled text, so it is encrypted at rest, keyed per session and TTL-bound.",
+    note: "Only responses that were allowed are buffered. With two or more responses in a session, each further call costs one extra judge call.",
+  },
+  {
     anchor: "layer-4",
     title: "Layer 4 — AI Judge",
     status: "live",
@@ -79,20 +92,6 @@ export const LAYER_DOCS: LayerDoc[] = [
     tool: "Ollama running Llama 3.1 8B locally",
     toolWhy: "runs on the laptop with no API key and no data leaving the machine.",
     note: "Input is truncated to 6000 characters. A 15 s timeout fails closed to BLOCK.",
-  },
-  {
-    anchor: "layer-3",
-    title: "Layer 3 — Cross-Call Aggregator",
-    status: "designed",
-    purpose:
-      "Detects payloads deliberately split across several responses in one session, where each fragment looks benign on its own.",
-    contract:
-      "{session_id, canonical_text, per_response_verdicts[]} -> LayerVerdict layer_id=\"3\" with reassembled_score and contributing_response_ids",
-    tool: "Encrypted per-session ring buffer (AES-GCM) + re-scan of the reassembled text",
-    toolWhy: "the buffer holds attacker-controlled text, so it is encrypted at rest and TTL-bound.",
-    excerpt:
-      "**Purpose.** Detect payloads deliberately split across multiple responses in a session that each look benign in isolation. Addresses classes 8 (split payload) and 15 (confused-deputy cross-server).\n\n**Configuration.** config/layer3.yaml: window_size (default 8 responses), ttl_seconds (default 300), reassembly_threshold (default 0.85).",
-    estimate: "Session buffer, reassembly and tests: ~3 days.",
   },
   {
     anchor: "layer-6",

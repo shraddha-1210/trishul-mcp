@@ -44,24 +44,40 @@ export function SimulatorPage() {
   }, [attacks.length, setAttacks])
 
   async function fire(attack: AttackInfo) {
-    startRun(attack.id)
-    try {
-      const res = await fetch(`${API_URL}/api/simulate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ attack_id: attack.id }),
-      })
-      if (!res.ok) {
-        const body = await res.text()
-        throw new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`)
+    // A multi-call attack (split payload) is fired call by call in one session, so Layer 3
+    // sees every response. It stops at the first call that is blocked.
+    const steps = attack.steps ?? 1
+    const sessionId = steps > 1 ? `ui-${attack.id}-${Date.now().toString(36)}` : undefined
+    for (let step = 1; step <= steps; step++) {
+      startRun(attack.id)
+      try {
+        const res = await fetch(`${API_URL}/api/simulate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            sessionId ? { attack_id: attack.id, session_id: sessionId, step } : { attack_id: attack.id },
+          ),
+        })
+        if (!res.ok) {
+          const body = await res.text()
+          throw new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`)
+        }
+        const result: SimulateResponse = await res.json()
+        finishRun(result)
+        if (steps > 1) {
+          toast.message(`Call ${step} of ${steps}: ${result.final_verdict}`, {
+            description: result.blocked_at_layer ? `blocked at ${result.blocked_at_layer}` : "allowed alone",
+          })
+        }
+        if (result.final_verdict === "BLOCK") return
+        if (step < steps) await new Promise((r) => setTimeout(r, 1200)) // let the allowed run be read
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e)
+        failRun(message)
+        // Keep the pipeline state on screen; the toast explains what broke.
+        toast.error("Simulation failed", { description: message })
+        return
       }
-      const result: SimulateResponse = await res.json()
-      finishRun(result)
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e)
-      failRun(message)
-      // Keep the pipeline state on screen; the toast explains what broke.
-      toast.error("Simulation failed", { description: message })
     }
   }
 

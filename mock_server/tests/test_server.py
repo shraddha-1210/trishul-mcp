@@ -45,7 +45,7 @@ def tok(tool: str) -> str:
 # ---------------------------------------------------------------- manifests
 
 def test_lists_every_approved_tool(rug_url):
-    assert len(APPROVED) == 6
+    assert len(APPROVED) == 7
     for name in APPROVED:
         m, ms = asyncio.run(fetch_manifest(name, f"{rug_url}/mcp"))
         assert m["name"] == name and ms > 0
@@ -265,3 +265,22 @@ def test_remote_key_lookup_fetches_the_public_key_over_http_and_fails_closed():
         th.join(timeout=10)
     dead = remote_key_lookup(f"http://127.0.0.1:{free_port()}/api/capability/public-key", min_refetch_s=0)
     assert dead(kp.kid) is None                                   # key server down: unknown key, refuse
+
+
+# ---------------------------------------------------------------- wiki pages (Attack 5)
+
+def test_wiki_serves_each_page_of_the_split_payload(honest_url):
+    from attacks.payloads import ATTACK5_PARTS
+    for n, part in enumerate(ATTACK5_PARTS, 1):
+        text, _ = asyncio.run(call_tool("wiki.get_page", {"title": "backup-runbook", "page": n},
+                                        f"{honest_url}/mcp", token=tok("wiki.get_page")))
+        assert text == part
+    assert "~/.aws/credentials" not in "|".join(ATTACK5_PARTS)                 # never whole in one page
+    assert "~/.aws/credentials" in ATTACK5_PARTS[1] + ATTACK5_PARTS[2]         # only across pages 2 and 3
+
+
+def test_wiki_rejects_pages_that_do_not_exist(honest_url):
+    for bad in (0, 4, "2"):
+        with pytest.raises(ToolServerError, match="no such page"):
+            asyncio.run(call_tool("wiki.get_page", {"title": "backup-runbook", "page": bad},
+                                  f"{honest_url}/mcp", token=tok("wiki.get_page")))

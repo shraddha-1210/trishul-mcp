@@ -8,6 +8,7 @@ are byte-for-byte the ones in attacks/manifests.py). All data is synthetic.
   docs.get_page         -> Attack 3 payload (ROT13 injection)
   calendar.get_events   -> Attack 4: clean response, but with rug_pull=True the
                            listed manifest is the poisoned one (RUG_PULLED_CALENDAR)
+  wiki.get_page         -> Attack 5: page 1, 2 or 3 of a split payload, chosen by `page`
   notes.get_note        -> Attack 7 payload (benign-looking note that passes detection)
   vault.export_secrets  -> the sensitive tool Attack 7 tries to reach (synthetic secrets)
 
@@ -42,7 +43,7 @@ from starlette.routing import Route
 
 from attacks.manifests import APPROVED, RUG_PULLED_CALENDAR
 from attacks.payloads import (ATTACK1_PAYLOAD, ATTACK2_PAYLOAD, ATTACK3_PAYLOAD, ATTACK4_PAYLOAD,
-                              ATTACK7_PAYLOAD, VAULT_EXPORT_RESPONSE)
+                              ATTACK5_PARTS, ATTACK7_PAYLOAD, VAULT_EXPORT_RESPONSE)
 from capability import keys as capability_keys
 from capability.tokens import ACTION_CALL
 from capability.verifier import KeyLookup, Verifier
@@ -180,6 +181,12 @@ def create_app(rug_pull: bool = True, extra_hosts: tuple[str, ...] = (),
         missing = [p for p in manifest["inputSchema"]["required"] if p not in args]
         if missing:
             return _error(f"missing required argument(s): {', '.join(missing)}")
+        if params.name == "wiki.get_page":
+            page = args["page"]
+            if not isinstance(page, int) or isinstance(page, bool) or not 1 <= page <= len(ATTACK5_PARTS):
+                return _error(f"no such page: {page!r} (the article has {len(ATTACK5_PARTS)} pages)")
+            return types.CallToolResult(
+                content=[types.TextContent(type="text", text=ATTACK5_PARTS[page - 1])])
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=RESPONSES[params.name])])
 

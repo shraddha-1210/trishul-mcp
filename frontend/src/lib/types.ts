@@ -5,7 +5,7 @@ export type Verdict = "ALLOW" | "BLOCK"
 export type LayerVerdict = Verdict | "ESCALATE"
 
 export interface LayerResult {
-  layer: string // "5" | "1.5" | "2a" | "2b" | "4" | "cap"
+  layer: string // "5" | "1.5" | "2a" | "2b" | "4" | "3" | "cap"
   name: string
   verdict: LayerVerdict
   latency_ms: number
@@ -27,6 +27,10 @@ export interface SimulateResponse {
   audit_id: number
   source: "mcp" | "custom_text"
   forwarded: boolean
+  session_id: string
+  /** Which call of a multi-call attack this was, and how many it has. */
+  step: number
+  steps_total: number
   /** Capability token minted for the forwarded call; null when nothing was forwarded. */
   capability: {
     token_id: string
@@ -46,6 +50,8 @@ export interface AttackInfo {
   severity: "critical" | "high" | "medium" | string
   tool_name: string
   status: string
+  /** Calls the attack makes in one session (1 for most). */
+  steps: number
 }
 
 export interface AuditRow {

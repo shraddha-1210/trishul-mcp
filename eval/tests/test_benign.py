@@ -206,6 +206,7 @@ def test_benign_end_to_end_on_real_backend(corpus, live_backend, tmp_path):
         ran = [lr["layer"] for lr in r["layers"]]
         l2b = next(lr for lr in r["layers"] if lr["layer"] == "2b")
         # Layer 2b is live: five layers, or four when a Layer 2b BLOCK skipped the judge
-        assert ran == (["5", "1.5", "2a", "2b"] if l2b["verdict"] == "BLOCK" else ["5", "1.5", "2a", "2b", "4"])
+        full = ["5", "1.5", "2a", "2b", "4"] + (["3"] if r["verdict"] == "ALLOW" else [])   # allowed rows reach Layer 3
+        assert ran == (["5", "1.5", "2a", "2b"] if l2b["verdict"] == "BLOCK" else full)
     s, md = score_benign.report(out)
     assert s["scored"] == 4 and "False-positive rate" in md

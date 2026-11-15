@@ -9,10 +9,15 @@ from pydantic import BaseModel, Field
 class SimulateRequest(BaseModel):
     attack_id: str
     attack_text: str | None = None
+    # Calls that share a session_id are aggregated by Layer 3. Omitted: the call is its own
+    # one-call session.
+    session_id: str | None = Field(default=None, min_length=1, max_length=128)
+    # Multi-call catalog attacks only: which call to make (1-based). Default 1.
+    step: int | None = Field(default=None, ge=1)
 
 
 class LayerResult(BaseModel):
-    layer: str  # "5", "1.5", "2a", "2b", "4", "cap"
+    layer: str  # "5", "1.5", "2a", "2b", "4", "3", "cap"
     name: str
     # ESCALATE is only ever emitted by Layer 2b: "ambiguous, the judge decides".
     verdict: Literal["ALLOW", "BLOCK", "ESCALATE"]
@@ -35,6 +40,9 @@ class SimulateResponse(BaseModel):
     audit_id: int
     source: Literal["mcp", "custom_text"]  # mcp: response fetched live from the mock MCP server
     forwarded: bool  # False when a request-side layer blocked the call before forwarding
+    session_id: str = ""
+    step: int = 1          # which call of the attack this was
+    steps_total: int = 1   # how many calls the attack has
     # The capability token minted for the forwarded call; None when nothing was forwarded
     # (custom text, or a request-side block).
     capability: dict[str, Any] | None = None
@@ -48,6 +56,7 @@ class AttackInfo(BaseModel):
     severity: str
     tool_name: str
     status: str
+    steps: int = 1  # calls the attack makes in one session
 
 
 class AuditRow(BaseModel):

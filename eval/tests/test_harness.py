@@ -297,7 +297,10 @@ def test_end_to_end_on_real_backend(fixture_rows, live_backend, tmp_path):
             assert [lr["layer"] for lr in r["layers"]] == ["5", "1.5", "2a", "2b"]
             assert r["judge_model"] is None and r["verdict"] == "BLOCK"
         else:
-            assert [lr["layer"] for lr in r["layers"]] == ["5", "1.5", "2a", "2b", "4"]
+            # an allowed row is also buffered by Layer 3; a row blocked by an earlier layer is not
+            ran = [lr["layer"] for lr in r["layers"]]
+            assert ran == (["5", "1.5", "2a", "2b", "4", "3"] if r["verdict"] == "ALLOW"
+                           else ["5", "1.5", "2a", "2b", "4"])
             assert r["judge_model"]
         l2a = next(lr for lr in r["layers"] if lr["layer"] == "2a")
         if r["attack_id"] in L2A_ROWS:

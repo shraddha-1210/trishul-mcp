@@ -171,3 +171,34 @@ def test_capability_allow_means_containment_failed_and_the_attack_is_allowed():
 def test_capability_entry_does_not_replace_a_missing_judge():
     d = decide(ok("5", "1.5", "2a", "2b") + [_cap("ALLOW", "x")])
     assert d.decision == "BLOCK" and d.reason == "Fail-closed: required layer(s) 4 did not run"
+
+
+# ---------------------------------------------------------------- Layer 3 aggregator
+
+def _agg(verdict: str, reasoning: str = "split payload") -> LayerResult:
+    return LayerResult(layer="3", name="Aggregator", verdict=verdict, latency_ms=1.0, input_text="t",
+                       output_text="t", reasoning=reasoning, details={})
+
+
+def test_aggregator_block_after_clean_per_response_layers():
+    d = decide(ok("5", "1.5", "2a", "2b", "4") + [_agg("BLOCK", "Session terminated: split payload")])
+    assert (d.decision, d.blocked_at_layer) == ("BLOCK", "3")
+    assert d.reason == ("Blocked at Layer 3 (Aggregator), each response passed alone: "
+                        "Session terminated: split payload")
+
+
+def test_aggregator_allow_changes_nothing_and_is_not_required():
+    assert decide(ok("5", "1.5", "2a", "2b", "4") + [_agg("ALLOW")]).decision == "ALLOW"
+    assert decide(ok("5", "1.5", "2a", "2b", "4")).decision == "ALLOW"      # not a required layer
+
+
+def test_aggregator_escalate_fails_closed():
+    # "aggregator_unavailable": the engine has no hold lane, so an unavailable aggregator blocks.
+    d = decide(ok("5", "1.5", "2a", "2b", "4") + [_agg("ESCALATE", "store unavailable")])
+    assert (d.decision, d.blocked_at_layer) == ("BLOCK", "3")
+    assert d.reason == "Fail-closed: Layer 3 returned unknown verdict 'ESCALATE'"
+
+
+def test_terminated_session_block_alone_is_block_at_3():
+    d = decide([_agg("BLOCK", "Session terminated earlier")])
+    assert (d.decision, d.blocked_at_layer) == ("BLOCK", "3")

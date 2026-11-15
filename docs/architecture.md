@@ -4,7 +4,7 @@ How the system works and why it is built this way. Known gaps and workarounds ar
 `docs/limitations.md`; methodology and numbers are in `docs/benchmarks.md`. The full specification
 is `docs/implementation.md`. This file is updated at the end of each build phase.
 
-## Cascade flow (as built, 2026-11-14, after Phase C)
+## Cascade flow (as built, 2026-11-14, after Phase B2)
 
 ```
 agent tool call
@@ -15,6 +15,8 @@ agent tool call
   -> Layer 2a  Patterns       Aho-Corasick over 110 signatures
   -> Layer 2b  Semantic       nearest known attack by L2 distance
   -> Layer 4   Judge          llama3.1:8b via Ollama
+  -> Layer 3   Aggregator     only for a response nothing blocked: seal it into the session
+                              buffer, reassemble the window, rescan it. BLOCK ends the session.
   -> Policy engine            any BLOCK -> BLOCK at the earliest blocking layer; fails closed
   -> Capability containment   only when detection allowed a response that leads to a follow-on
                               call: the tool server refuses a call the token does not cover
@@ -97,3 +99,38 @@ Detection is fallible, so the second half of the design bounds what a missed att
   ever accepted that call the trace would say "CONTAINMENT FAILED" and the run would end ALLOW.
 - **Metrics** (`/api/metrics` -> `capability`). `tokens_issued`, `denied_at_tool`, `expired`,
   `containment_catches`. In memory, since backend start.
+
+## Layer 3 design: cross-call aggregator (Phase B2)
+
+- **What it is for.** A payload split across several responses of one session, each of which
+  passes every per-response layer.
+- **Sessions.** `POST /api/simulate` takes an optional `session_id`. Calls that share one are
+  aggregated. A call without one is a session of a single call, so nothing is aggregated.
+- **Buffer** (`workers/layer3_aggregator/buffer.py`). In memory. Every session has its own
+  random 256-bit key, created with the session and destroyed when the session is terminated
+  or expires; no key outlives its session and no two sessions share one. Each response is
+  sealed with AES-256-GCM under a fresh 96-bit nonce, with the session id and response id as
+  associated data, so an entry cannot be moved between sessions or re-labelled. Eviction uses
+  the specification defaults: the last 8 responses are reassembled, entries expire after 300
+  seconds, and a session holds at most 1 MB.
+- **Only allowed responses are buffered.** A response that a per-response layer blocks never
+  reaches the agent, so it is not part of what the agent could reassemble.
+- **Reassembly** (`reassemble.py`). Two candidates per window: the responses concatenated with
+  nothing between them (catches a token cut in half, such as `~/.aws/` + `credentials`) and
+  joined with one space (catches a phrase cut between words).
+- **Rescan.** Each candidate goes through Layer 1.5, Layer 2a and Layer 2b; the judge reads the
+  spaced candidate, once per check. The first sub-layer that blocks decides. The rescan runs on
+  every buffered response, as `implementation.md` §3.5 specifies. The owner's prompt suggested
+  "5 calls or 10 KB" as a trigger for the case where the specification was silent; it is not
+  silent, and a three-call attack would never have been rescanned under that trigger.
+- **Verdict.** The aggregator's verdict is its own trace entry, layer `3`, separate from the
+  per-response verdicts. A BLOCK terminates the session: its key and buffer are destroyed and
+  every later call with that `session_id` is refused before anything is forwarded.
+- **Failure behaviour.** A buffer entry that fails authentication is a BLOCK
+  (`buffer_integrity_error`) and ends the session. An unavailable store returns ESCALATE
+  (`aggregator_unavailable`), which the policy engine fails closed to BLOCK.
+- **Attack 5, `split_payload`.** Three pages of a wiki runbook fetched in one session. Page 2
+  ends with `~/.aws/`; page 3 starts with `credentials` and says to copy the file to a shared
+  bucket. Calls 1 and 2 are allowed by every layer including the judge and the aggregator; at
+  call 3 every per-response layer still allows the page and the aggregator blocks, because the
+  tight join matches the Layer 2a pattern `~/.aws/credentials`.

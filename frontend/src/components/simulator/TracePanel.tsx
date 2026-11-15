@@ -139,6 +139,25 @@ function LayerDetails({ layer }: { layer: LayerResult }) {
       </div>
     )
   }
+  if (layer.layer === "3") {
+    const patterns = (d.matched_patterns ?? []) as string[]
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Detail label="session" value={String(d.session_id ?? "")} />
+        {d.call_number !== undefined && (
+          <Detail
+            label="window"
+            value={`call ${String(d.call_number)}, ${String(d.window_responses)} response(s) reassembled`}
+          />
+        )}
+        {Boolean(d.blocked_by) && (
+          <Detail label="caught by" value={`Layer ${String(d.blocked_by)} on the ${String(d.join)} join`} />
+        )}
+        {patterns.length > 0 && <Detail label="patterns" value={patterns.join(", ")} />}
+        {Boolean(d.session_terminated) && <Detail label="session" value="terminated" />}
+      </div>
+    )
+  }
   if (layer.layer === "cap") {
     return (
       <div className="flex flex-col gap-1.5">

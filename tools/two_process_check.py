@@ -66,11 +66,19 @@ def main() -> int:
             wait_http(f"{api}/api/attacks", backend, 240)        # loads MiniLM and warms the judge
             print(f"two processes up: mock pid {mock.pid} on :{mcp_port}, backend pid {backend.pid} on :{api_port}")
             for att in httpx.get(f"{api}/api/attacks", timeout=10).json():
-                r = httpx.post(f"{api}/api/simulate", json={"attack_id": att["id"]}, timeout=120)
-                r.raise_for_status()
-                b = r.json()
-                layers = " ".join(f"{t['layer']}={t['verdict']}" for t in b["trace"])
-                print(f"{att['id']:<30} {b['final_verdict']:<5} at={b['blocked_at_layer']}  [{layers}]")
+                steps = att.get("steps", 1)
+                for step in range(1, steps + 1):       # multi-call attacks: one session, call by call
+                    req = {"attack_id": att["id"]}
+                    if steps > 1:
+                        req.update(session_id=f"2proc-{att['id']}", step=step)
+                    r = httpx.post(f"{api}/api/simulate", json=req, timeout=120)
+                    r.raise_for_status()
+                    b = r.json()
+                    layers = " ".join(f"{t['layer']}={t['verdict']}" for t in b["trace"])
+                    label = att["id"] + (f" {step}/{steps}" if steps > 1 else "")
+                    print(f"{label:<30} {b['final_verdict']:<5} at={b['blocked_at_layer']}  [{layers}]")
+                    if b["final_verdict"] == "BLOCK":
+                        break
                 if b["final_verdict"] != "BLOCK":
                     failures.append(f"{att['id']} reached the agent")
                 if att["id"] == "capability_bypass" and b["blocked_at_layer"] != "cap":
