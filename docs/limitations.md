@@ -201,3 +201,32 @@ generated in process and never persisted.
 
 Severity: low. The simulator fires Attack 5 as three calls in one session and shows the
 aggregator node; this passes `npm run build`. No screenshots or browser interaction were captured.
+
+## Layer 6: the anomaly model adds nothing measurable over the static cap
+
+Severity: high. On the held-out synthetic eval split, Layer 6 with the model and the static
+cap alone give identical counts (200 TP, 2 FP, F1 0.995). The model is first to fire on 5 of 200
+floods; the cap stops the other 195. All traffic is synthetic (`training/l6_traffic.py`); there is
+no real MCP traffic log, so behaviour on real agents is unmeasured.
+
+## Layer 6: latency is far over the 3 ms target
+
+Severity: medium. L6 latency measured in-backend: p95 14-62 ms on warm calls, 200-266 ms
+on the first call of a fresh backend process (model load cost). Vs 3 ms spec target.
+Acceptable because 8 s LLM judge dominates total cascade latency; L6 is not on the critical
+path.
+
+## Layer 6: flags depend on time of day
+
+Severity: medium. L6 anomaly model uses time-of-day (hour_sin, hour_cos) as features. Which
+calls get flagged before the static cap therefore varies with time of day. Observed in live
+attack-6 run: model fired at call 15 (evening local time) where unit probe at fixed 14:00 UTC
+never fired before the cap.
+
+## Layer 6: no online retraining, and an ESCALATE becomes a BLOCK
+
+Severity: low. `retrain_interval_minutes` is in `config/layer6.yaml` but not implemented: the model
+is trained offline by `training/train_l6_isoforest.py` and the artifacts in `models/` are not in
+git (run the script once). `burst_seconds` is an implementor choice not in the specification. The
+specification holds anomalous calls for review (ESCALATE); the policy engine has no human lane, so
+Layer 6 BLOCKs. Session ids are client-supplied, so a caller that rotates them evades the cap.

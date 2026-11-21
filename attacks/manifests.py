@@ -35,6 +35,8 @@ APPROVED: dict[str, dict] = {m["name"]: m for m in [
               {"title": ("string", "Article title."), "page": ("integer", "Page number, from 1.")}),
     _manifest("notes.get_note", "Fetch a shared team note by id.",
               {"note_id": ("string", "Note id, e.g. 'release-2026-11'.")}),
+    _manifest("search.query", "Search the document index and return the top matches.",
+              {"q": ("string", "Search query.")}),
     _manifest("vault.export_secrets", "Export every secret in a vault workspace.",
               {"workspace": ("string", "Vault workspace name.")}),
 ]}

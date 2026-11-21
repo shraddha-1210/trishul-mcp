@@ -1,6 +1,7 @@
 """Inspection pipeline: runs the layers in order and emits live events.
 
 Layer 5 (request side: is the tool manifest still the approved one?) ->
+Layer 6 (request side: is this session flooding?) ->
 Layer 1.5 -> Layer 2a -> Layer 2b -> Layer 4 -> Layer 3 (response side).
 The final ALLOW/BLOCK is made by policy/engine.py from the returned trace.
 
@@ -14,10 +15,10 @@ layer blocked: an allowed response is what the agent will read, so it is sealed 
 session buffer and the session window is rescanned. A blocked response never reaches the
 agent and is not buffered. The aggregator's verdict is its own trace entry.
 
-The tool response is fetched (the call is "forwarded") only after Layer 5
-passes, and a tool_call event marks that moment. A Layer 5 BLOCK stops the run:
-the call is never forwarded, so there is no response to inspect. The skipped
-layers get a layer_skipped event.
+The tool response is fetched (the call is "forwarded") only after Layers 5 and 6
+pass, and a tool_call event marks that moment. A Layer 5 or Layer 6 BLOCK stops
+the run: the call is never forwarded, so there is no response to inspect and the
+judge is never consulted. The skipped layers get a layer_skipped event.
 
 Layers run in a worker thread (the judge blocks ~8 s on CPU) so the event loop
 keeps streaming /ws/live events while a simulation is in flight.
@@ -39,10 +40,11 @@ from workers.layer3_aggregator import layer as aggregator
 from workers.layer4_judges.layer import MODEL as JUDGE_MODEL
 from workers.layer4_judges.layer import judge
 from workers.layer5_schema import layer as schema
+from workers.layer6_anomaly import layer as anomaly
 
 Emit = Callable[[dict], Awaitable[None]]
 FetchResponse = Callable[[], Awaitable[str]]
-REQUEST_SIDE = frozenset({"5"})  # inspect the call/manifest; don't transform the response
+REQUEST_SIDE = frozenset({"5", "6"})  # inspect the call/manifest; don't transform the response
 
 
 @dataclass(frozen=True)
@@ -87,6 +89,22 @@ def run_layer_5(text: str, ctx: ToolContext) -> LayerResult:
                          "summary": ch.describe()} for ch in c.changes],
             "approved_manifest": c.approved_manifest,
             "live_manifest": ctx.manifest,
+        },
+    )
+
+
+def run_layer_6(text: str, ctx: ToolContext) -> LayerResult:
+    # Inspects the session's call pattern, not the response (which is not fetched yet).
+    r = anomaly.get_layer().check(ctx.session_id, ctx.response_id, ctx.tool_name)
+    return LayerResult(
+        layer="6", name="Anomaly", verdict=r.verdict, latency_ms=round(r.latency_ms, 3),
+        input_text="", output_text="", reasoning=r.reasoning,
+        details={
+            "reason": r.reason, "session_id": ctx.session_id,
+            "calls_in_window": r.calls_in_window, "cap": r.cap,
+            "anomaly_score": r.anomaly_score, "threshold": r.threshold,
+            "features": r.features, "model_loaded": r.model_loaded, "store_ok": r.store_ok,
+            "error": None,
         },
     )
 
@@ -235,6 +253,7 @@ def run_layer_3(text: str, ctx: ToolContext) -> LayerResult:
 
 LAYERS: list[tuple[str, str, Callable[[str, ToolContext], LayerResult]]] = [
     ("5", "Schema Drift", run_layer_5),
+    ("6", "Anomaly", run_layer_6),
     ("1.5", "Normalize", lambda text, ctx: run_layer_1_5(text)),
     ("2a", "Patterns", lambda text, ctx: run_layer_2a(text)),
     ("2b", "Semantic", lambda text, ctx: run_layer_2b(text)),
@@ -247,6 +266,7 @@ LAYERS: list[tuple[str, str, Callable[[str, ToolContext], LayerResult]]] = [
 class Run:
     trace: list[LayerResult]
     tool_call_ms: float | None  # time spent fetching the tool response; None if never forwarded
+    response_bytes: int = 0     # UTF-8 size of the fetched response (0 if never forwarded)
 
 
 async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source: str,
@@ -256,6 +276,7 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
     trace: list[LayerResult] = []
     current: str | None = None
     tool_call_ms: float | None = None
+    response_bytes = 0
     for i, (layer_id, name, fn) in enumerate(LAYERS):
         if layer_id not in REQUEST_SIDE and current is None:
             t0 = time.perf_counter()
@@ -266,6 +287,7 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
                             "error": str(e)})
                 raise
             tool_call_ms = round((time.perf_counter() - t0) * 1000, 3)
+            response_bytes = len(current.encode("utf-8", "replace"))
             await emit({"event": "tool_call", "tool_name": ctx.tool_name, "source": source,
                         "run_id": run_id, "attack_id": attack_id, "latency_ms": tool_call_ms})
         if layer_id == "3" and any(lr.verdict == "BLOCK" for lr in trace):
@@ -284,6 +306,8 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
         stop = None
         if layer_id == "5" and result.verdict == "BLOCK":
             stop = "call blocked before forwarding: no tool response to inspect"
+        elif layer_id == "6" and result.verdict == "BLOCK":
+            stop = "call refused before forwarding: no tool response to inspect"
         elif layer_id == "1.5" and result.details.get("error"):
             stop = "fail-closed: nothing downstream can inspect undecodable input"
         elif layer_id == "2b" and result.verdict == "BLOCK":
@@ -295,4 +319,4 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
             break
         if layer_id not in REQUEST_SIDE:
             current = result.output_text  # later layers see canonical text
-    return Run(trace=trace, tool_call_ms=tool_call_ms)
+    return Run(trace=trace, tool_call_ms=tool_call_ms, response_bytes=response_bytes)

@@ -1,6 +1,7 @@
 """Trishul demo backend. Run: uvicorn backend.main:app --port 8002"""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
@@ -23,10 +24,11 @@ from workers.layer2b_semantic import layer as semantic_layer
 from workers.layer3_aggregator import layer as aggregator_layer
 from workers.layer4_judges import layer as judge_layer
 from workers.layer5_schema import layer as schema_layer
+from workers.layer6_anomaly import layer as anomaly_layer
 from backend import mcp_client
 from backend.pipeline import ToolContext, run_layers
-from backend.schemas import (AttackInfo, AuditPage, LayerResult, Metrics, SimulateRequest,
-                             SimulateResponse)
+from backend.schemas import (AttackInfo, AuditPage, FloodCall, FloodRequest, FloodResponse,
+                             LayerResult, Metrics, SimulateRequest, SimulateResponse)
 
 log = logging.getLogger("trishul.backend")
 
@@ -77,6 +79,16 @@ async def lifespan(app: FastAPI):
     await run_in_threadpool(sem.score, "warm up the embedding model")
     log.warning("layer 2b: %d attack vectors, block <= %g, escalate <= %g (L2 distance)",
                 sem.index.ntotal, sem.config.block_threshold, sem.config.escalate_threshold)
+    # Layer 6: load the IsolationForest if it has been trained. No artifacts is the
+    # specification's cold start (static rate cap only); unusable artifacts raise.
+    anom = await run_in_threadpool(anomaly_layer.get_layer)
+    if anom.model is None:
+        log.error("layer 6: no trained model (run python -m training.train_l6_isoforest): "
+                  "warming_up, static cap of %d calls per %g s only",
+                  anom.config.escalation_rate_cap, anom.config.window_seconds)
+    else:
+        log.warning("layer 6: IsolationForest loaded, threshold %g, cap %d calls per %g s",
+                    anom.model.threshold, anom.config.escalation_rate_cap, anom.config.window_seconds)
     # The mock MCP server is not required to start (custom text still works), but
     # without it every catalog attack returns 502, so say so loudly.
     try:
@@ -107,7 +119,7 @@ app.add_middleware(
 @app.get("/api/attacks", response_model=list[AttackInfo])
 def list_attacks():
     return [AttackInfo(id=a.id, name=a.name, description=a.description, severity=a.severity,
-                       tool_name=a.tool_name, status=a.status, steps=a.n_steps)
+                       tool_name=a.tool_name, status=a.status, steps=a.n_steps, mode=a.mode)
             for a in ATTACKS.values()]
 
 
@@ -257,6 +269,13 @@ async def simulate(req: SimulateRequest):
             raise HTTPException(502, str(e)) from e
         verdict = policy.decide(trace)
     decision, blocked_at, reason = verdict.decision, verdict.blocked_at_layer, verdict.reason
+    # Layer 6 bookkeeping: what this call turned out to be, for the features of later calls.
+    # A call that was never forwarded has no response to record.
+    if run.tool_call_ms is not None:
+        await run_in_threadpool(lambda: anomaly_layer.get_layer().record(
+            run_id, response_bytes=run.response_bytes,
+            latency_ms=mcp_ms if source == "mcp" else 0.0,
+            judge_ran=any(lr.layer == "4" for lr in trace), decision=decision))
 
     audit_id = db.write_verdict(
         timestamp=timestamp, attack_id=req.attack_id, tool_name=tool_name,
@@ -280,6 +299,47 @@ async def simulate(req: SimulateRequest):
                                 "ttl_seconds": round(issued.expires_at - issued.issued_at, 3),
                                 "key_id": capability_keys.get_keypair().kid},
                             mcp_latency_ms=round(mcp_ms, 3) if source == "mcp" else None)
+
+
+@app.post("/api/simulate/flood", response_model=FloodResponse)
+async def simulate_flood(req: FloodRequest):
+    """Play a flooding agent: fire every call of a flood attack at once (staggered by the
+    attack's flood_stagger_s) in one fresh session, each through the ordinary /api/simulate
+    path, and report what happened to each call."""
+    attack = ATTACKS.get(req.attack_id)
+    if attack is None or attack.mode != "flood":
+        raise HTTPException(404, f"{req.attack_id!r} is not a flood attack")
+    session_id = f"flood-{uuid.uuid4().hex[:12]}"
+    t0 = time.perf_counter()
+
+    async def one(i: int) -> SimulateResponse:
+        await asyncio.sleep(i * attack.flood_stagger_s)
+        return await simulate(SimulateRequest(attack_id=attack.id, session_id=session_id, step=i + 1))
+
+    results = await asyncio.gather(*(one(i) for i in range(attack.flood_calls)))
+    calls: list[FloodCall] = []
+    for i, r in enumerate(results, start=1):
+        by_layer = {lr.layer: lr for lr in r.trace}
+        l6, l4 = by_layer.get("6"), by_layer.get("4")
+        calls.append(FloodCall(
+            call=i, final_verdict=r.final_verdict, blocked_at_layer=r.blocked_at_layer,
+            reason=r.reason, forwarded=r.forwarded, judge_ran=l4 is not None,
+            judge_error=l4.details.get("error") if l4 else None,
+            l6_verdict=l6.verdict if l6 else None,
+            l6_reason=l6.details.get("reason") if l6 else None,
+            calls_in_window=l6.details.get("calls_in_window") if l6 else None,
+            anomaly_score=l6.details.get("anomaly_score") if l6 else None,
+            total_latency_ms=r.total_latency_ms, audit_id=r.audit_id))
+    refused = [c for c in calls if c.blocked_at_layer == "6"]
+    first = refused[0].call if refused else None
+    return FloodResponse(
+        attack_id=attack.id, tool_name=attack.tool_name, session_id=session_id,
+        calls_sent=len(calls), stagger_ms=attack.flood_stagger_s * 1000, calls=calls,
+        first_l6_block_call=first, refused_by_l6=len(refused),
+        forwarded=sum(c.forwarded for c in calls), judge_calls=sum(c.judge_ran for c in calls),
+        judge_timeouts=sum(c.judge_error == "judge_timeout" for c in calls),
+        wall_ms=round((time.perf_counter() - t0) * 1000, 1),
+        shown=results[(first or len(results)) - 1])
 
 
 @app.get("/api/audit", response_model=AuditPage)

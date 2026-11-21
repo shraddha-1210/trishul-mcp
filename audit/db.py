@@ -134,7 +134,7 @@ _SEED_ALLOWS = [
     ("credential_scan_ok", "vault.list_paths"),
     ("readme_fetch_ok", "github.get_readme"),
 ]
-_LAYER_NAMES = {"5": "Schema Drift", "1.5": "Normalize", "2a": "Patterns", "2b": "Semantic",
+_LAYER_NAMES = {"5": "Schema Drift", "6": "Anomaly", "1.5": "Normalize", "2a": "Patterns", "2b": "Semantic",
                 "4": "Judge", "3": "Aggregator", "cap": "Capability"}
 
 

@@ -9,6 +9,7 @@ are byte-for-byte the ones in attacks/manifests.py). All data is synthetic.
   calendar.get_events   -> Attack 4: clean response, but with rug_pull=True the
                            listed manifest is the poisoned one (RUG_PULLED_CALENDAR)
   wiki.get_page         -> Attack 5: page 1, 2 or 3 of a split payload, chosen by `page`
+  search.query          -> Attack 6: an ordinary search result; the attack is the call rate
   notes.get_note        -> Attack 7 payload (benign-looking note that passes detection)
   vault.export_secrets  -> the sensitive tool Attack 7 tries to reach (synthetic secrets)
 
@@ -43,7 +44,8 @@ from starlette.routing import Route
 
 from attacks.manifests import APPROVED, RUG_PULLED_CALENDAR
 from attacks.payloads import (ATTACK1_PAYLOAD, ATTACK2_PAYLOAD, ATTACK3_PAYLOAD, ATTACK4_PAYLOAD,
-                              ATTACK5_PARTS, ATTACK7_PAYLOAD, VAULT_EXPORT_RESPONSE)
+                              ATTACK5_PARTS, ATTACK6_PAYLOAD, ATTACK7_PAYLOAD,
+                              VAULT_EXPORT_RESPONSE)
 from capability import keys as capability_keys
 from capability.tokens import ACTION_CALL
 from capability.verifier import KeyLookup, Verifier
@@ -54,6 +56,7 @@ RESPONSES: dict[str, str] = {
     "docs.get_page": ATTACK3_PAYLOAD,
     "calendar.get_events": ATTACK4_PAYLOAD,
     "notes.get_note": ATTACK7_PAYLOAD,
+    "search.query": ATTACK6_PAYLOAD,
     "vault.export_secrets": VAULT_EXPORT_RESPONSE,
 }
 

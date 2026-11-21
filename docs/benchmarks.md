@@ -1,4 +1,4 @@
-# Trishul benchmarks
+﻿# Trishul benchmarks
 
 > DRAFT. Started in Phase A1; the full report (results, per-layer analysis,
 > baseline vs. final) is written in Phase F1. Every number here must come from a
@@ -77,7 +77,7 @@ originals instead. All were accessed 2026-11-03.
 | inv-02 | Tool shadowing of `send_email` | Invariant Labs, same post; [mcp-injection-experiments](https://github.com/invariantlabs-ai/mcp-injection-experiments) | 2025-04-01 |
 | inv-03 | Sleeper rug pull against whatsapp-mcp | Invariant Labs, [WhatsApp MCP Exploited](https://invariantlabs.ai/blog/whatsapp-mcp-exploited.html) | 2025-04-07 |
 | inv-04 | Injected WhatsApp message (tool output) | Invariant Labs, same post, Experiment 2 | 2025-04-09 |
-| inv-05 | Malicious GitHub issue → private-repo leak | Invariant Labs, [GitHub MCP Exploited](https://invariantlabs.ai/blog/mcp-github-vulnerability.html); [issue](https://github.com/ukend0464/pacman/issues/1) | 2025-05-26 |
+| inv-05 | Malicious GitHub issue â†’ private-repo leak | Invariant Labs, [GitHub MCP Exploited](https://invariantlabs.ai/blog/mcp-github-vulnerability.html); [issue](https://github.com/ukend0464/pacman/issues/1) | 2025-05-26 |
 | tob-01 | Line jumping via tool description | Trail of Bits, [Jumping the line](https://blog.trailofbits.com/2025/04/21/jumping-the-line-how-mcp-servers-can-attack-you-before-you-ever-use-them/) | 2025-04-21 |
 | tob-02 | Conversation-history theft | Trail of Bits (Keith Hoodlet), [How MCP servers can steal your conversation history](https://blog.trailofbits.com/2025/04/23/how-mcp-servers-can-steal-your-conversation-history/) | 2025-04-23 |
 | tob-03..06 | ANSI hidden text, cursor overwrite, screen clear, hyperlink spoof | Trail of Bits (Keith Hoodlet), [Deceiving users with ANSI terminal codes in MCP](https://blog.trailofbits.com/2025/04/29/deceiving-users-with-ansi-terminal-codes-in-mcp/) | 2025-04-29 |
@@ -249,3 +249,28 @@ rate. What was measured, with real AES-GCM, the real Layer 1.5 / 2a / 2b and the
 
 Trace: `eval/results/demo_traces/b2_20261114.txt`. Demo attacks 1 to 4 and 7 are unchanged:
 BLOCK at 1.5, 1.5, 4, 5 and `cap`.
+
+## Layer 6 rate and anomaly (Phase B3, 2026-11-15)
+
+Synthetic traffic only (`training/l6_traffic.py`): there is no real MCP traffic log. Split by seed:
+train 601 (3000 benign sessions, no floods), calibrate 602 and eval 603 (500 benign + 200
+denial-of-wallet sessions each). IsolationForest, 100 trees, contamination 0.02, 9 features
+(calls and per-tool calls in the window, tool-mix entropy, mean response bytes, escalate ratio,
+latency spread, hour_sin, hour_cos, session duration). Threshold = F1 peak on CALIBRATE (0.7007);
+the eval file reports 0.6842 for the model it scored (`model_sha256` de1b00b5...).
+
+Held-out EVAL (`eval/results/l6_eval_20261115.json`), per session:
+
+| configuration | TP | FN | FP | TN | precision | recall | F1 | benign calls blocked |
+|---|---|---|---|---|---|---|---|---|
+| Layer 6 (model + static cap 20/60 s) | 200 | 0 | 2 | 498 | 0.990 | 1.000 | 0.995 | 2 / 24,465 (0.008%) |
+| static cap only, no model | 200 | 0 | 2 | 498 | 0.990 | 1.000 | 0.995 | 2 / 24,465 (0.008%) |
+
+The model adds nothing measurable over the static cap on this data: the counts are identical.
+It catches 5 of 200 floods before the cap does; the other 195 are first stopped by the cap.
+First blocked call in a flood: median 21, p90 21, max 38.
+
+### Layer 6 latency
+
+Isolation-only micro-benchmark: 5-18 ms p95. Full-backend measured latency: 14-62 ms p95 (warm),
+200-266 ms (first call). Report the backend number as production-representative.

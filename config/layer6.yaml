@@ -1,0 +1,17 @@
+# Layer 6 (rate and anomaly) configuration: implementation.md §3.8.
+# window_seconds, contamination and escalation_rate_cap are the specification defaults.
+window_seconds: 60
+contamination: 0.02
+# Static cap: more than this many calls from one session inside the window are refused,
+# with or without a trained model. Exactly at the cap passes; one over is refused.
+escalation_rate_cap: 20
+# Specification default. NOT implemented: the model is trained offline by
+# training/train_l6_isoforest.py and is not retrained while the backend runs (docs/limitations.md).
+retrain_interval_minutes: 30
+# Short horizon of the per-tool request-rate feature. Not in the specification: implementor
+# choice (docs/limitations.md). The model must be retrained if it changes.
+burst_seconds: 5
+# Exported by training/train_l6_isoforest.py. models/ is not committed: run the script once.
+model_path: models/l6_isoforest.joblib
+scaler_path: models/l6_scaler.joblib
+threshold_path: models/l6_threshold.json

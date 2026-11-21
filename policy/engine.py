@@ -6,6 +6,8 @@ The rule is deliberately simple and has no AMBER / human-review lane:
 Layer 2b may return ESCALATE ("ambiguous, the judge decides"): it is neither a block
 nor an allow, and Layer 4 must then be in the trace. ESCALATE from any other layer is
 an unknown verdict.
+Layers 6 (request-side rate and anomaly), 3 (aggregator) and "cap" are not required layers:
+they add a BLOCK when they fire, and their absence does not by itself block.
 Fails closed: an empty trace, a missing required layer (so an ESCALATE with no judge
 verdict), or an unknown verdict yields BLOCK. (implementation.md §3.9 describes the full
 ActionPolicy chain + Ed25519 signing; both are out of demo scope.)
@@ -54,6 +56,9 @@ def _block_reason(lr: LayerResult, earlier: list[LayerResult]) -> str:
     if lr.layer == "3":
         # Every per-response layer allowed this response; the block is on the reassembled session.
         return f"Blocked at Layer 3 (Aggregator), each response passed alone: {lr.reasoning}"
+    if lr.layer == "6":
+        # Not a verdict on any content: the session's call pattern was refused before forwarding.
+        return f"Refused at Layer 6 (Anomaly) before forwarding: {lr.reasoning}"
     if lr.layer == "cap":
         # Not a detection: every detection layer allowed the response and the tool server
         # refused the follow-on call the agent then attempted.

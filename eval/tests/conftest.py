@@ -30,6 +30,7 @@ def live_backend(tmp_path_factory):
     env = dict(os.environ,
                TRISHUL_AUDIT_DB=str(d / "audit.db"),
                TRISHUL_SCHEMA_DB=str(d / "snapshots.db"),
+               TRISHUL_L6_DB=str(d / "l6.sqlite"),
                TRISHUL_MCP_URL=f"http://127.0.0.1:{free_port()}/mcp")  # no MCP server: custom text only
     log = (d / "backend.log").open("w", encoding="utf-8")
     proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.main:app",

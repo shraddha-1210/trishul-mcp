@@ -17,7 +17,7 @@ class SimulateRequest(BaseModel):
 
 
 class LayerResult(BaseModel):
-    layer: str  # "5", "1.5", "2a", "2b", "4", "3", "cap"
+    layer: str  # "5", "6", "1.5", "2a", "2b", "4", "3", "cap"
     name: str
     # ESCALATE is only ever emitted by Layer 2b: "ambiguous, the judge decides".
     verdict: Literal["ALLOW", "BLOCK", "ESCALATE"]
@@ -57,6 +57,46 @@ class AttackInfo(BaseModel):
     tool_name: str
     status: str
     steps: int = 1  # calls the attack makes in one session
+    # "single": one call. "session": `steps` calls one after another in one session.
+    # "flood": `steps` calls fired at once in one session, by POST /api/simulate/flood.
+    mode: Literal["single", "session", "flood"] = "single"
+
+
+class FloodRequest(BaseModel):
+    attack_id: str
+
+
+class FloodCall(BaseModel):
+    call: int                          # 1-based position in the flood
+    final_verdict: Literal["ALLOW", "BLOCK"]
+    blocked_at_layer: str | None
+    reason: str
+    forwarded: bool
+    judge_ran: bool                    # a Layer 4 entry is in this call's trace
+    judge_error: str | None            # e.g. "judge_timeout" when the judge failed closed
+    l6_verdict: str | None
+    l6_reason: str | None
+    calls_in_window: int | None
+    anomaly_score: float | None
+    total_latency_ms: float
+    audit_id: int
+
+
+class FloodResponse(BaseModel):
+    attack_id: str
+    tool_name: str
+    session_id: str
+    calls_sent: int
+    stagger_ms: float
+    calls: list[FloodCall]
+    first_l6_block_call: int | None    # first call Layer 6 refused; None if it never did
+    refused_by_l6: int                 # calls that were never forwarded and never judged
+    forwarded: int
+    judge_calls: int
+    judge_timeouts: int                # forwarded calls whose judge verdict was a fail-closed timeout
+    wall_ms: float
+    # Full response (trace included) of the first call Layer 6 refused, else of the last call.
+    shown: SimulateResponse
 
 
 class AuditRow(BaseModel):

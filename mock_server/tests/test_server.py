@@ -45,7 +45,7 @@ def tok(tool: str) -> str:
 # ---------------------------------------------------------------- manifests
 
 def test_lists_every_approved_tool(rug_url):
-    assert len(APPROVED) == 7
+    assert len(APPROVED) == 8
     for name in APPROVED:
         m, ms = asyncio.run(fetch_manifest(name, f"{rug_url}/mcp"))
         assert m["name"] == name and ms > 0

@@ -75,4 +75,28 @@ Newest phase last. Commits are local only; nothing has been pushed.
   - Frontend: aggregator node, trace details, three-call firing of Attack 5; builds and lints. No
     screenshots taken.
 
-## Phases B3, D1, D3, A (L1 OCR), E1, E2, F: NOT STARTED
+## Phase B3 (Layer 6 rate and anomaly): COMPLETE
+- Key metric: held-out synthetic EVAL (500 benign + 200 denial-of-wallet sessions): 200 TP, 0 FN,
+  2 FP, F1 0.995, 2 of 24,465 benign calls blocked. The static cap alone gives the identical counts;
+  the IsolationForest is first to fire on 5 of 200 floods (`eval/results/l6_eval_20261115.json`).
+- Commit SHA: see `git log` (the "Phase B3" commit, directly after 3580e2a)
+- Tests: backend suite 31 passed / 0 failed (7 min 42 s). Full suite, one run on 2026-11-21, 14 min 52 s:
+  356 passed, 2 failed, 1 xfailed. Both failures are latency guards under full-suite load, with a
+  4.7 GB model download running at the same time:
+  - `workers/layer6_anomaly/tests/test_anomaly.py::test_latency_p95`: p95 48.8 ms vs its 25 ms guard.
+    Run alone straight after it passed 3 of 3 times (p95 17.1, 18.0, 18.2 ms).
+  - `workers/layer5_schema/tests/test_layer.py::test_latency_p95_under_2ms`: p95 6.1 ms vs 2 ms (the
+    known load-sensitive test from B1 and B2). Alone: 1 of 3 passed (p95 2.00, 1.78, 2.11 ms) while
+    the download was still running. Layer 5 code is untouched in B3. Not changed.
+- Demo attacks: the owner's live Attack 6 run had the model fire at call 15 (evening local time). No
+  demo trace file was saved in this phase.
+- Notes:
+  - Static cap 20 calls / 60 s per session plus IsolationForest (9 features, contamination 0.02),
+    trained offline on synthetic traffic; refused calls are never forwarded and never reach the judge.
+  - The judge now cancels a queued Ollama call when its caller times out (flood protection).
+  - Latency: in-backend p95 14-62 ms warm, 200-266 ms on a fresh process's first call; spec is 3 ms
+    (in limitations). Time-of-day features make the model's firing point vary (in limitations).
+  - `retrain_interval_minutes` is not implemented; the model artifacts in `models/` are not in git.
+  - A test still rewrites the timestamp in `data/benchmarks/benign/manifest.json`; left unstaged.
+
+## Phases D1, D3, A (L1 OCR), E1, E2, F: NOT STARTED

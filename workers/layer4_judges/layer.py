@@ -113,6 +113,9 @@ def judge(text: str, tool_name: str, tool_description: str, *,
     try:
         body = fut.result(timeout=timeout_s)
     except (FutureTimeout, httpx.TimeoutException):
+        # A call still queued behind others must not run after its caller gave up: under a
+        # flood that would keep the model busy for requests nobody is waiting for.
+        fut.cancel()
         return _fail("judge_timeout", f"no answer from {MODEL} within {timeout_s:g}s", t0)
     except httpx.HTTPStatusError as e:
         return _fail("judge_http_error", f"Ollama returned HTTP {e.response.status_code}", t0)

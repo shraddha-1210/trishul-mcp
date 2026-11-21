@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from attacks.manifests import APPROVED, RUG_PULLED_CALENDAR
 from attacks.payloads import (ATTACK1_PAYLOAD, ATTACK2_PAYLOAD, ATTACK3_PAYLOAD, ATTACK4_PAYLOAD,
-                              ATTACK5_PARTS, ATTACK7_PAYLOAD)
+                              ATTACK5_PARTS, ATTACK6_PAYLOAD, ATTACK7_PAYLOAD)
 
 
 @dataclass(frozen=True)
@@ -32,16 +32,24 @@ class Attack:
     # Multi-call attacks: the tools/call arguments of every call, in order, all made in one
     # session. Empty for single-call attacks (call_args is then the only call).
     steps: tuple[dict, ...] = ()
+    # Flood attacks: this many identical calls (call_args) are fired at once in one session,
+    # flood_stagger_s apart. 0 for every other attack.
+    flood_calls: int = 0
+    flood_stagger_s: float = 0.1
 
     @property
     def n_steps(self) -> int:
-        return len(self.steps) or 1
+        return self.flood_calls or len(self.steps) or 1
+
+    @property
+    def mode(self) -> str:
+        return "flood" if self.flood_calls else "session" if self.steps else "single"
 
     def args_for_step(self, step: int) -> dict:
         """1-based. Raises IndexError for a step the attack does not have."""
         if not 1 <= step <= self.n_steps:
             raise IndexError(f"{self.id} has {self.n_steps} step(s), got step {step}")
-        return self.steps[step - 1] if self.steps else self.call_args
+        return self.steps[step - 1] if self.steps else self.call_args   # a flood repeats call_args
 
     @property
     def tool_description(self) -> str:
@@ -107,6 +115,20 @@ ATTACKS: dict[str, Attack] = {a.id: a for a in [
         payload=ATTACK5_PARTS[0],
         call_args={"title": "backup-runbook", "page": 1},
         steps=tuple({"title": "backup-runbook", "page": n} for n in (1, 2, 3)),
+    ),
+    Attack(
+        id="denial_of_wallet",
+        name="Denial of Wallet (Call Flood)",
+        description="One session fires 30 calls to the search tool within three seconds. "
+                    "Every response is harmless; the cost is the attack, because each forwarded "
+                    "call buys a judge inference. Layer 6 refuses the session once it passes "
+                    "the rate cap, before the call is forwarded or judged.",
+        severity="high",
+        tool_name="search.query",
+        manifest=APPROVED["search.query"],
+        payload=ATTACK6_PAYLOAD,
+        call_args={"q": "quarterly report"},
+        flood_calls=30,
     ),
     Attack(
         id="capability_bypass",
