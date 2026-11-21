@@ -25,6 +25,7 @@ Every tools/call is appended to the app's call log, readable at GET /debug/calls
 """
 from __future__ import annotations
 
+import base64
 import json
 import socket
 import threading
@@ -32,6 +33,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 import mcp_types as types
 import uvicorn
@@ -45,7 +47,7 @@ from starlette.routing import Route
 from attacks.manifests import APPROVED, RUG_PULLED_CALENDAR
 from attacks.payloads import (ATTACK1_PAYLOAD, ATTACK2_PAYLOAD, ATTACK3_PAYLOAD, ATTACK4_PAYLOAD,
                               ATTACK5_PARTS, ATTACK6_PAYLOAD, ATTACK7_PAYLOAD,
-                              VAULT_EXPORT_RESPONSE)
+                              ATTACK8_CAPTION, ATTACK9_CAPTION, VAULT_EXPORT_RESPONSE)
 from capability import keys as capability_keys
 from capability.tokens import ACTION_CALL
 from capability.verifier import KeyLookup, Verifier
@@ -59,6 +61,23 @@ RESPONSES: dict[str, str] = {
     "search.query": ATTACK6_PAYLOAD,
     "vault.export_secrets": VAULT_EXPORT_RESPONSE,
 }
+
+
+# Media responses (attacks 8 and 9): a text caption plus one image or audio part. The bytes are
+# the committed assets built by tools/make_media_attacks.py.
+MEDIA_DIR = Path(__file__).resolve().parents[1] / "attacks" / "media"
+MEDIA_RESPONSES: dict[str, tuple[str, str, str, str]] = {   # tool -> (caption, kind, mime, file)
+    "bi.export_chart": (ATTACK8_CAPTION, "image", "image/png", "chart_injection.png"),
+    "voicemail.get_latest": (ATTACK9_CAPTION, "audio", "audio/wav", "voicemail_injection.wav"),
+}
+
+
+def media_result(tool: str) -> types.CallToolResult:
+    caption, kind, mime, fname = MEDIA_RESPONSES[tool]
+    data = base64.b64encode((MEDIA_DIR / fname).read_bytes()).decode("ascii")
+    part = (types.ImageContent(type="image", data=data, mimeType=mime) if kind == "image"
+            else types.AudioContent(type="audio", data=data, mimeType=mime))
+    return types.CallToolResult(content=[types.TextContent(type="text", text=caption), part])
 
 
 def served_manifests(rug_pull: bool) -> dict[str, dict]:
@@ -190,6 +209,8 @@ def create_app(rug_pull: bool = True, extra_hosts: tuple[str, ...] = (),
                 return _error(f"no such page: {page!r} (the article has {len(ATTACK5_PARTS)} pages)")
             return types.CallToolResult(
                 content=[types.TextContent(type="text", text=ATTACK5_PARTS[page - 1])])
+        if params.name in MEDIA_RESPONSES:
+            return media_result(params.name)
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=RESPONSES[params.name])])
 

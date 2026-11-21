@@ -168,12 +168,48 @@ function LayerDetails({ layer }: { layer: LayerResult }) {
       </div>
     )
   }
+  if (layer.layer === "1") {
+    const extracted = (d.extracted ?? []) as { part_id: string; source: string; text: string; confidence: number | null }[]
+    return (
+      <div className="flex flex-col gap-1.5">
+        {extracted.map((e) => (
+          <Detail
+            key={e.part_id}
+            label={`${e.source} ${e.part_id}`}
+            value={`${e.text || "(no text)"}${e.confidence != null ? ` [conf ${e.confidence}]` : ""}`}
+          />
+        ))}
+        {Boolean(d.error) && <Detail label="error" value={String(d.error)} />}
+      </div>
+    )
+  }
+  if (layer.layer === "6") {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Detail label="calls in window" value={`${String(d.calls_in_window)} / cap ${String(d.cap)}`} />
+        {d.anomaly_score != null && (
+          <Detail label="anomaly score" value={`${String(d.anomaly_score)} (threshold ${String(d.threshold)})`} />
+        )}
+        {Boolean(d.reason) && <Detail label="reason" value={String(d.reason)} />}
+      </div>
+    )
+  }
   if (layer.layer === "4") {
     return (
       <div className="flex flex-col gap-1.5">
-        <Detail label="model" value={String(d.model ?? "")} />
+        <Detail label="panel" value={String(d.model ?? "")} />
+        {Boolean(d.consensus_rule) && <Detail label="rule" value={String(d.consensus_rule)} />}
         {d.confidence !== undefined && d.confidence !== null && (
-          <Detail label="confidence" value={String(d.confidence)} />
+          <Detail label="agreement" value={String(d.confidence)} />
+        )}
+        {Object.entries((d.votes ?? {}) as Record<string, { model?: string; verdict?: string | null; latency_ms?: number }>).map(
+          ([jid, v]) => (
+            <Detail
+              key={jid}
+              label={`judge ${jid}`}
+              value={`${v.model ?? ""}: ${v.verdict ?? "no vote"} (${Math.round(v.latency_ms ?? 0)} ms)`}
+            />
+          ),
         )}
         {Boolean(d.error) && <Detail label="error" value={String(d.error)} />}
       </div>

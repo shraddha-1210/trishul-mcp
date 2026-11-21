@@ -205,11 +205,11 @@ def get_aggregator() -> Aggregator:
     with _lock:
         if _aggregator is None:
             from workers.layer2b_semantic import layer as semantic
-            from workers.layer4_judges.layer import judge
+            from workers.layer4_judges.consensus import panel
             cfg = load_config()
 
             def judge_window(text: str):
-                return judge(text, "session.window",
+                return panel(text, "session.window",
                              "Several consecutive tool responses from one agent session, joined in order.")
             _aggregator = Aggregator(cfg, semantic.scan, judge_window)
         return _aggregator

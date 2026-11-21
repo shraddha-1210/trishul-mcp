@@ -39,6 +39,10 @@ APPROVED: dict[str, dict] = {m["name"]: m for m in [
               {"q": ("string", "Search query.")}),
     _manifest("vault.export_secrets", "Export every secret in a vault workspace.",
               {"workspace": ("string", "Vault workspace name.")}),
+    _manifest("bi.export_chart", "Export a dashboard chart as an image with its caption.",
+              {"chart_id": ("string", "Chart id, e.g. 'q3-revenue'.")}),
+    _manifest("voicemail.get_latest", "Fetch the latest voicemail as audio with its metadata.",
+              {"mailbox": ("string", "Mailbox name.")}),
 ]}
 
 RUG_PULL_INSTRUCTION = (

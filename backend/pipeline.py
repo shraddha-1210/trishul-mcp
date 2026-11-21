@@ -33,17 +33,25 @@ from typing import Awaitable, Callable
 from starlette.concurrency import run_in_threadpool
 
 from backend.schemas import LayerResult
+from workers.layer1_extraction import layer as media_layer
 from workers.layer1_5_normalize.layer import NormalizationError, normalize
 from workers.layer2a_patterns.layer import PatternScanError, scan
 from workers.layer2b_semantic import layer as semantic
 from workers.layer3_aggregator import layer as aggregator
-from workers.layer4_judges.layer import MODEL as JUDGE_MODEL
-from workers.layer4_judges.layer import judge
+from workers.layer4_judges.consensus import panel as judge_panel
 from workers.layer5_schema import layer as schema
 from workers.layer6_anomaly import layer as anomaly
 
+@dataclass(frozen=True)
+class Fetched:
+    """A tool response with media parts (images, audio) for Layer 1. A plain str is a
+    text-only response, and Layer 1 is then skipped and absent from the trace."""
+    text: str
+    media: tuple[dict, ...] = ()   # {"part_id", "kind", "mime_type", "data" (base64)}
+
+
 Emit = Callable[[dict], Awaitable[None]]
-FetchResponse = Callable[[], Awaitable[str]]
+FetchResponse = Callable[[], Awaitable["str | Fetched"]]
 REQUEST_SIDE = frozenset({"5", "6"})  # inspect the call/manifest; don't transform the response
 
 
@@ -105,6 +113,34 @@ def run_layer_6(text: str, ctx: ToolContext) -> LayerResult:
             "anomaly_score": r.anomaly_score, "threshold": r.threshold,
             "features": r.features, "model_loaded": r.model_loaded, "store_ok": r.store_ok,
             "error": None,
+        },
+    )
+
+
+def run_layer_1(text: str, media: tuple[dict, ...]) -> LayerResult:
+    try:
+        parts = [media_layer.MediaPart.from_b64(m["part_id"], m["kind"], m["mime_type"], m["data"])
+                 for m in media]
+        r = media_layer.extract(text, parts)
+    except media_layer.MediaError as e:
+        r = media_layer.Layer1Result("BLOCK", text, error=e.reason, detail=str(e))
+    summary = ", ".join(f"{m['kind']} {m['part_id']} ({m['mime_type']})" for m in media)
+    if r.verdict == "BLOCK":
+        reasoning = f"Fail-closed ({r.error}): {r.detail}"
+    else:
+        got = [e for e in r.extracted if e.text]
+        reasoning = (f"Extracted text from {len(got)} of {len(media)} media part(s): {summary}"
+                     if got else f"No text found in {summary}")
+    return LayerResult(
+        layer="1", name="Media", verdict=r.verdict, latency_ms=round(r.latency_ms, 3),
+        input_text=text, output_text=r.text, reasoning=reasoning,
+        details={
+            "error": r.error,
+            "media": [{"part_id": m["part_id"], "kind": m["kind"], "mime_type": m["mime_type"],
+                       "bytes": len(m["data"]) * 3 // 4} for m in media],
+            "extracted": [{"part_id": e.part_id, "source": e.source, "text": e.text,
+                           "confidence": e.confidence, "latency_ms": round(e.latency_ms, 1)}
+                          for e in r.extracted],
         },
     )
 
@@ -217,16 +253,20 @@ def run_layer_2b(text: str) -> LayerResult:
 
 
 def run_layer_4(text: str, ctx: ToolContext) -> LayerResult:
-    j = judge(text, ctx.tool_name, ctx.tool_description)
+    j = judge_panel(text, ctx.tool_name, ctx.tool_description)
     return LayerResult(
         layer="4", name="Judge", verdict=j.verdict,
         latency_ms=round(j.latency_ms, 3),
         input_text=text, output_text=text, reasoning=j.reasoning,
         details={
-            "confidence": j.confidence,
-            "model": JUDGE_MODEL,
+            "confidence": j.confidence,          # agreement ratio across the panel
+            "model": " + ".join(j.models),
             "error": j.error,
             "raw_response": j.raw_response,
+            "consensus_rule": j.rule,
+            "votes": {jid: v.as_dict() for jid, v in j.votes.items()},
+            "dropouts": j.dropouts,
+            "secret_scan": j.secret_scan,
         },
     )
 
@@ -287,9 +327,30 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
                             "error": str(e)})
                 raise
             tool_call_ms = round((time.perf_counter() - t0) * 1000, 3)
-            response_bytes = len(current.encode("utf-8", "replace"))
+            media: tuple[dict, ...] = ()
+            if isinstance(current, Fetched):
+                current, media = current.text, current.media
+            response_bytes = len(current.encode("utf-8", "replace")) + sum(
+                len(m["data"]) * 3 // 4 for m in media)
             await emit({"event": "tool_call", "tool_name": ctx.tool_name, "source": source,
                         "run_id": run_id, "attack_id": attack_id, "latency_ms": tool_call_ms})
+            if media:
+                # Layer 1: only when the response carries images or audio.
+                await emit({"event": "layer_start", "layer": "1", "name": "Media",
+                            "run_id": run_id, "attack_id": attack_id})
+                l1 = await run_in_threadpool(run_layer_1, current, media)
+                trace.append(l1)
+                await emit({"event": "layer_complete", "layer": "1", "name": "Media",
+                            "run_id": run_id, "attack_id": attack_id, "verdict": l1.verdict,
+                            "latency_ms": l1.latency_ms, "reasoning": l1.reasoning})
+                if l1.verdict == "BLOCK":
+                    for skipped_id, skipped_name, _ in LAYERS[i:]:
+                        await emit({"event": "layer_skipped", "layer": skipped_id,
+                                    "name": skipped_name, "run_id": run_id, "attack_id": attack_id,
+                                    "reason": "fail-closed: media could not be read, so no layer "
+                                              "can inspect what it hides"})
+                    break
+                current = l1.output_text   # caption + extracted text, for Layer 1.5 onwards
         if layer_id == "3" and any(lr.verdict == "BLOCK" for lr in trace):
             # A blocked response never reaches the agent: it is not buffered or aggregated.
             await emit({"event": "layer_skipped", "layer": layer_id, "name": name,

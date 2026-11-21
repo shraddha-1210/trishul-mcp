@@ -22,11 +22,12 @@ from capability.tokens import ACTION_CALL, DEFAULT_TTL_SECONDS, IssuedToken, iss
 from policy import engine as policy
 from workers.layer2b_semantic import layer as semantic_layer
 from workers.layer3_aggregator import layer as aggregator_layer
-from workers.layer4_judges import layer as judge_layer
+from workers.layer1_extraction import layer as media_layer
+from workers.layer4_judges import consensus as judge_panel
 from workers.layer5_schema import layer as schema_layer
 from workers.layer6_anomaly import layer as anomaly_layer
 from backend import mcp_client
-from backend.pipeline import ToolContext, run_layers
+from backend.pipeline import Fetched, ToolContext, run_layers
 from backend.schemas import (AttackInfo, AuditPage, FloodCall, FloodRequest, FloodResponse,
                              LayerResult, Metrics, SimulateRequest, SimulateResponse)
 
@@ -100,10 +101,18 @@ async def lifespan(app: FastAPI):
     # the judge's 15 s budget. If Ollama is down the server still starts; every
     # judge call then fails closed to BLOCK with error "judge_unavailable".
     try:
-        secs = await run_in_threadpool(judge_layer.warmup)
-        log.warning("judge model %s loaded in %.1fs", judge_layer.MODEL, secs)
+        secs = await run_in_threadpool(judge_panel.warmup)
+        log.warning("judge panel loaded: %s", ", ".join(
+            f"{j}={judge_panel.load_config().judges[j]} {s:.1f}s" for j, s in secs.items()))
     except httpx.HTTPError as e:
         log.error("judge warmup FAILED (%r): Layer 4 will fail closed to BLOCK", e)
+    # Layer 1 engines (OCR, speech-to-text). Only media responses use them; if they fail to
+    # load, media responses fail closed to BLOCK "worker_unavailable" and text is unaffected.
+    try:
+        secs = await run_in_threadpool(media_layer.warmup)
+        log.warning("media engines loaded: %s", ", ".join(f"{k} {v:.1f}s" for k, v in secs.items()))
+    except media_layer.MediaError as e:
+        log.error("media warmup FAILED (%s): image/audio responses will be blocked", e)
     yield
 
 
@@ -221,15 +230,15 @@ async def simulate(req: SimulateRequest):
         except mcp_client.ToolServerError as e:
             raise HTTPException(502, str(e)) from e
 
-        async def fetch_response() -> str:
+        async def fetch_response() -> str | Fetched:
             # Called only after the request-side layers passed. Mint a token scoped to
             # exactly this call (30 s, single use) and present it to the tool server.
             nonlocal mcp_ms, issued
             issued = issue_token(ACTION_CALL, tool_name, invocation_id=run_id)
             capability_metrics.record_issued()
             try:
-                text, ms = await mcp_client.call_tool(tool_name, attack.args_for_step(step),
-                                                      token=issued.token)
+                text, media, ms = await mcp_client.call_tool_full(
+                    tool_name, attack.args_for_step(step), token=issued.token)
             except mcp_client.CapabilityDenied as e:
                 # The backend's own, correctly scoped call was refused: a deployment fault
                 # (for example the tool server cannot fetch our public key), not a verdict.
@@ -238,7 +247,7 @@ async def simulate(req: SimulateRequest):
                     f"MCP server refused the capability token for {tool_name!r}: "
                     f"HTTP {e.status} {e.reason}") from e
             mcp_ms += ms
-            return text
+            return Fetched(text, tuple(media)) if media else text
     else:
         source = "custom_text"
         manifest = attack.manifest if attack else custom_manifest(

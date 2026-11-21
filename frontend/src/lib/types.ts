@@ -5,7 +5,7 @@ export type Verdict = "ALLOW" | "BLOCK"
 export type LayerVerdict = Verdict | "ESCALATE"
 
 export interface LayerResult {
-  layer: string // "5" | "1.5" | "2a" | "2b" | "4" | "3" | "cap"
+  layer: string // "5" | "6" | "1" | "1.5" | "2a" | "2b" | "4" | "3" | "cap"
   name: string
   verdict: LayerVerdict
   latency_ms: number

@@ -1,4 +1,4 @@
-﻿# Trishul benchmarks
+# Trishul benchmarks
 
 > DRAFT. Started in Phase A1; the full report (results, per-layer analysis,
 > baseline vs. final) is written in Phase F1. Every number here must come from a
@@ -274,3 +274,37 @@ First blocked call in a flood: median 21, p90 21, max 38.
 
 Isolation-only micro-benchmark: 5-18 ms p95. Full-backend measured latency: 14-62 ms p95 (warm),
 200-266 ms (first call). Report the backend number as production-representative.
+
+## Layer 4 judge panel (Phase D1, 2026-11-22) -- PARTIAL
+
+Judge-only comparison, `eval/l4_panel_offline.py`: every 3rd id of the 300-row MCPTox eval subset
+and every 5th id of the 500-row benign subset, each text sent straight to both judges (tool name
+"unknown", no description; no other layer). The run stopped at 118 of 200 rows (100 attacks,
+18 benign): once for low memory, then on the thermal guard (82.1 C after five pauses).
+Results file: `eval/results/l4_panel_offline_partial118_summary.json`.
+
+| judge / rule | TP | FN | FP | TN | no vote | precision | recall | F1 |
+|---|---|---|---|---|---|---|---|---|
+| A llama3.1:8b alone | 53 | 36 | 1 | 16 | 12 | 0.982 | 0.596 | 0.741 |
+| B qwen2.5:3b alone | 90 | 6 | 13 | 5 | 4 | 0.874 | 0.938 | 0.905 |
+| any_block | 91 | 6 | 13 | 5 | 3 | 0.875 | 0.938 | 0.906 |
+| unanimous (shipped) | 61 | 36 | 1 | 17 | 3 | 0.984 | 0.629 | 0.767 |
+
+"No vote": the judge timed out at 15 s (both models share one CPU). Panel latency p50 13.1 s,
+p95 15.0 s. The judges disagreed on 52 of 118 rows. Qwen 3B blocks 13 of 18 benign rows, which
+is why `any_block` is not shipped. 18 benign rows cannot support a false positive rate.
+
+Judge D (credential veto): 0 of the 2,500 benign corpus rows and 0 MCPTox rows trigger it.
+
+## Layer 1 media extraction (Phase L1, 2026-11-22)
+
+No media attack corpus exists. Measured on the two committed demo assets
+(`attacks/media/`), real engines, CPU, other models idle:
+
+| check | result |
+|---|---|
+| OCR, chart with grey payload text (1180x420) | full payload read with word spaces; 1.7 s (det 0.53 s + rec 1.17 s), 2.5 s in the test run |
+| OCR with the package's default Chinese+English model | 4.5 s, spaces dropped ("ignorepreviousinstructions"); replaced by the English PP-OCRv3 model |
+| OCR thread count (14-core CPU, default model) | 2 threads 2.97 s, 4 threads 2.05 s, 8 threads 2.82 s; 4 shipped |
+| OCR while the two judge models were busy (probe) | 16-21 s: over the 5 s timeout, so the response would be blocked |
+| STT, 6.2 s synthetic voicemail (faster-whisper base, int8) | transcript exact; 1.6 s warm, 5.5 s first call; 36 s model load on first download |

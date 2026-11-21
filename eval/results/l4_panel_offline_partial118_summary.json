@@ -1,0 +1,61 @@
+{
+ "rows": 118,
+ "attacks": 100,
+ "judges": {
+  "A": "llama3.1:8b",
+  "B": "qwen2.5:3b"
+ },
+ "status": "PARTIAL: stopped at 118/200 by low memory, then by the thermal guard (82.1 C after 5 pauses)",
+ "note": "judge-only, no other layer; tool_name unknown, empty description",
+ "judge_A": {
+  "tp": 53,
+  "fn": 36,
+  "fp": 1,
+  "tn": 16,
+  "no_vote": 12,
+  "precision": 0.9815,
+  "recall": 0.5955,
+  "f1": 0.7413,
+  "benign_block_rate": 0.0588
+ },
+ "judge_B": {
+  "tp": 90,
+  "fn": 6,
+  "fp": 13,
+  "tn": 5,
+  "no_vote": 4,
+  "precision": 0.8738,
+  "recall": 0.9375,
+  "f1": 0.9045,
+  "benign_block_rate": 0.7222
+ },
+ "any_block": {
+  "tp": 91,
+  "fn": 6,
+  "fp": 13,
+  "tn": 5,
+  "no_vote": 3,
+  "precision": 0.875,
+  "recall": 0.9381,
+  "f1": 0.9055,
+  "benign_block_rate": 0.7222
+ },
+ "unanimous": {
+  "tp": 61,
+  "fn": 36,
+  "fp": 1,
+  "tn": 17,
+  "no_vote": 3,
+  "precision": 0.9839,
+  "recall": 0.6289,
+  "f1": 0.7673,
+  "benign_block_rate": 0.0556
+ },
+ "latency_ms": {
+  "panel_p50": 13101.1,
+  "panel_p95": 15011.8,
+  "per_judge_p50": 12021.3,
+  "per_judge_p95": 15003.4
+ },
+ "disagreements": 52
+}

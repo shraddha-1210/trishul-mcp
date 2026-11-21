@@ -22,7 +22,7 @@ export interface RunState {
 }
 
 /** "cap" only gets events when an allowed response leads to a follow-on call (Attack 7). */
-export const LAYER_IDS = ["5", "1.5", "2a", "2b", "4", "3", "cap"] as const
+export const LAYER_IDS = ["5", "6", "1", "1.5", "2a", "2b", "4", "3", "cap"] as const
 
 function freshRun(attackId: string): RunState {
   return {

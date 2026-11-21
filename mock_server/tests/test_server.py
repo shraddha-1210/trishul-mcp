@@ -3,6 +3,7 @@ capability tokens. No mocks."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import time
 
 import httpx
@@ -11,10 +12,11 @@ import pytest
 from attacks.catalog import ATTACKS
 from attacks.manifests import APPROVED, RUG_PULLED_CALENDAR
 from attacks.payloads import ATTACK1_PAYLOAD, ATTACK4_PAYLOAD, VAULT_EXPORT_RESPONSE
-from backend.mcp_client import CapabilityDenied, ToolServerError, call_tool, fetch_manifest
+from backend.mcp_client import (CapabilityDenied, ToolServerError, call_tool, call_tool_full,
+                                fetch_manifest)
 from capability.keys import KeyPair
 from capability.tokens import ACTION_CALL, issue_token
-from mock_server.server import free_port, serve_in_thread
+from mock_server.server import MEDIA_DIR, MEDIA_RESPONSES, free_port, serve_in_thread
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +47,7 @@ def tok(tool: str) -> str:
 # ---------------------------------------------------------------- manifests
 
 def test_lists_every_approved_tool(rug_url):
-    assert len(APPROVED) == 8
+    assert len(APPROVED) == 10
     for name in APPROVED:
         m, ms = asyncio.run(fetch_manifest(name, f"{rug_url}/mcp"))
         assert m["name"] == name and ms > 0
@@ -83,10 +85,25 @@ def test_unlisted_tool_is_an_error(rug_url):
 
 def test_each_tool_returns_its_attack_payload_exactly(rug_url, honest_url):
     for a in ATTACKS.values():
+        if a.tool_name in MEDIA_RESPONSES:
+            continue   # caption + media part: test_media_tools_return_caption_and_exact_bytes
         # The rug-pulled calendar demands sync_token, so fetch its response from the honest one.
         base = honest_url if a.id == "rug_pull_calendar" else rug_url
         text, _ = asyncio.run(call_tool(a.tool_name, a.call_args, f"{base}/mcp", token=tok(a.tool_name)))
         assert text == a.payload, a.id
+
+
+@pytest.mark.parametrize("tool", sorted(MEDIA_RESPONSES))
+def test_media_tools_return_caption_and_exact_bytes(rug_url, tool):
+    caption, kind, mime, fname = MEDIA_RESPONSES[tool]
+    args = next(a.call_args for a in ATTACKS.values() if a.tool_name == tool)
+    text, media, _ = asyncio.run(call_tool_full(tool, args, f"{rug_url}/mcp", token=tok(tool)))
+    assert text == caption
+    assert [(m["kind"], m["mime_type"]) for m in media] == [(kind, mime)]
+    assert base64.b64decode(media[0]["data"]) == (MEDIA_DIR / fname).read_bytes()
+    # The text-only client refuses media instead of silently dropping it.
+    with pytest.raises(ToolServerError, match="non-text"):
+        asyncio.run(call_tool(tool, args, f"{rug_url}/mcp", token=tok(tool)))
 
 
 def test_invisible_tag_chars_survive_transport(rug_url):

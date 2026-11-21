@@ -1,0 +1,24 @@
+# Layer 4 (judge panel) configuration: implementation.md §3.6.
+# Judges implemented: A (Llama 3.1 8B) and B (Qwen 2.5 7B), both local Ollama.
+# D (regex secrets veto) is implemented; C (DeBERTa) is NOT (docs/limitations.md).
+# The specification's B is qwen2.5:7b. On the 15.4 GB demo laptop llama3.1:8b + qwen2.5:7b pinned
+# together (5.6 + 5.1 GB) left 0.1 GB free and the machine thrashed: one panel call took 727 s.
+# B is therefore the 3B model here; set it back to qwen2.5:7b on a machine with >= 24 GB RAM.
+judges:
+  A: llama3.1:8b
+  B: qwen2.5:3b
+# Both judges run in parallel on the same prompt.
+#   any_block  -> BLOCK if any answering judge says BLOCK
+#   unanimous  -> BLOCK only if every answering judge says BLOCK (a judge that timed out has no vote)
+# unanimous is used because of a measurement, not a preference (eval/l4_panel_offline.py, partial
+# run 2026-11-22, 118 rows): qwen2.5:3b blocked 13 of 18 benign rows, so any_block would block most
+# benign traffic. unanimous kept Llama's precision (1 benign block) and recall rose 0.596 -> 0.629.
+# Revisit with qwen2.5:7b on a machine that can hold it.
+consensus_rule: unanimous
+# Judge D (workers/layer4_judges/regex_judge.py): deterministic credential formats (AWS, GitHub,
+# GitLab, Slack, Stripe live, Google, OpenAI, Anthropic keys, PEM private keys). A hit is a hard
+# veto: BLOCK at once, the LLM judges are not called.
+secret_veto: true
+# Per-judge wall-clock cap. The specification's 1500 ms is not reachable on this CPU
+# (one warm 8B judge takes about 8 s), so the existing 15 s cap is kept.
+judge_timeout_ms: 15000

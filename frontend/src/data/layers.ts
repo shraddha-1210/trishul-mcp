@@ -88,24 +88,34 @@ export const LAYER_DOCS: LayerDoc[] = [
     statsKey: "4",
     purpose:
       "Reads the response as a security reviewer would and rules on intent, catching attacks with no known pattern — the ROT13 case in this demo.",
-    contract: 'judge(text, tool_name, tool_description) -> {verdict, confidence, reasoning, latency_ms}',
-    tool: "Ollama running Llama 3.1 8B locally",
-    toolWhy: "runs on the laptop with no API key and no data leaving the machine.",
-    note: "Input is truncated to 6000 characters. A 15 s timeout fails closed to BLOCK.",
+    contract: 'panel(text, tool_name, tool_description) -> {verdict, agreement, votes{A, B}, secret_scan, reasoning}',
+    tool: "Judge panel on local Ollama: A Llama 3.1 8B, B Qwen 2.5 3B; judge D credential regex veto",
+    toolWhy: "two model families must both clear a response; runs on the laptop with no API key.",
+    note: "BLOCK only if both judges that answered vote BLOCK (Qwen 3B alone blocked most benign text in testing). A confirmed credential (judge D) blocks without asking the models. Input is truncated to 6000 characters; a judge that times out casts no vote, and no votes at all fails closed.",
   },
   {
     anchor: "layer-6",
     title: "Layer 6 — Rate and Anomaly",
-    status: "designed",
+    status: "live",
+    statsKey: "6",
     purpose:
-      "Spots denial-of-wallet floods and abnormal call patterns that try to burn the judge budget or probe the pipeline.",
-    contract:
-      "{server_id, session_id, latency_ms, decision, timestamp} -> LayerVerdict layer_id=\"6\" with anomaly_score",
-    tool: "Rolling call-rate features + IsolationForest",
-    toolWhy: "unsupervised, so it needs no labelled flood traffic to be useful on day one.",
-    excerpt:
-      "**Purpose.** Detect denial-of-wallet floods and abnormal call patterns that try to burn the judge budget or probe the pipeline. Addresses class 16 (denial-of-wallet).\n\n**Configuration.** config/layer6.yaml: window_seconds (default 60), contamination (default 0.02), escalation_rate_cap (default 20 per minute per session).",
-    estimate: "Feature window, model and rate caps: ~2 days.",
+      "Refuses denial-of-wallet floods on the request side, before the call is forwarded, so a flood buys no tool call and no judge inference.",
+    contract: "check(session_id, response_id, tool_name) -> {verdict, reason, calls_in_window, cap, anomaly_score, threshold}",
+    tool: "Static cap (20 calls / 60 s per session) + IsolationForest on 9 rolling traffic features",
+    toolWhy: "the cap needs no model; the forest is unsupervised, trained on benign traffic only.",
+    note: "Trained on synthetic traffic. On the held-out synthetic split the model adds nothing measurable over the static cap; see docs/limitations.md.",
+  },
+  {
+    anchor: "layer-1",
+    title: "Layer 1 — Media Extraction",
+    status: "live",
+    statsKey: "1",
+    purpose:
+      "Turns images and audio inside a tool response into text, so an instruction drawn in a picture or spoken in a clip reaches the text layers. Text-only responses skip it.",
+    contract: "extract(text, media_parts[]) -> {verdict, text, extracted[{part_id, source ocr | stt, text, confidence}], error}",
+    tool: "RapidOCR (ONNX) for images, faster-whisper base for audio",
+    toolWhy: "both run locally on CPU with no system install; unreadable media fails closed to BLOCK.",
+    note: "RapidOCR replaces the spec's Tesseract (no admin install on the demo laptop). Adversarially perturbed images and noisy audio are untested.",
   },
   {
     anchor: "capability-layer",

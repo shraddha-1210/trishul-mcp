@@ -17,7 +17,7 @@ class SimulateRequest(BaseModel):
 
 
 class LayerResult(BaseModel):
-    layer: str  # "5", "6", "1.5", "2a", "2b", "4", "3", "cap"
+    layer: str  # "5", "6", "1" (media only), "1.5", "2a", "2b", "4", "3", "cap"
     name: str
     # ESCALATE is only ever emitted by Layer 2b: "ambiguous, the judge decides".
     verdict: Literal["ALLOW", "BLOCK", "ESCALATE"]

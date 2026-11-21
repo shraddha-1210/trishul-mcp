@@ -1,0 +1,19 @@
+# Layer 1 (media extraction) configuration: implementation.md §3.1.
+# OCR engine: RapidOCR (ONNX), not Tesseract (no admin install on the demo laptop; docs/limitations.md).
+# STT engine: faster-whisper, model "base" (the spec's whisper-base weights, int8 on CPU).
+#
+# Timeouts are NOT the specification's 800 ms / 5000 ms: they are set from measured CPU latency
+# (docs/benchmarks.md, Layer 1 section). A timeout BLOCKs (fail closed).
+ocr_timeout_ms: 5000
+# English recognition model ("hf_repo:path", downloaded once to the Hugging Face cache). The
+# package default is the Chinese+English model, which drops the spaces between English words
+# ("ignorepreviousinstructions"), so Layer 2a phrases would never match.
+ocr_rec_model: "SWHL/RapidOCR:PP-OCRv3/en_PP-OCRv3_rec_infer.onnx"
+# 4 threads measured fastest on this 14-core CPU (2.1 s at 14 threads vs 1.7 s at 4).
+ocr_threads: 4
+stt_model: base
+stt_timeout_ms: 8000
+max_image_px: 4000000
+# Not in the specification: longer clips are refused (media_decode_error) to bound STT cost.
+max_audio_s: 60
+enable_stt: true

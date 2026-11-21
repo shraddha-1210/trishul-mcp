@@ -99,4 +99,44 @@ Newest phase last. Commits are local only; nothing has been pushed.
   - `retrain_interval_minutes` is not implemented; the model artifacts in `models/` are not in git.
   - A test still rewrites the timestamp in `data/benchmarks/benign/manifest.json`; left unstaged.
 
-## Phases D1, D3, A (L1 OCR), E1, E2, F: NOT STARTED
+## Phases D1 + D3 + L1 (judge panel, credential veto, media extraction): COMPLETE
+Committed together: they share the judge wiring and were verified in the same suite runs.
+- Commit SHA: see `git log` (the "Phases D1+D3+L1" commit, directly after e82f2e3)
+- Tests: backend suite 34 passed / 0 failed (9 min 04 s, both judges and Layer 1 live). Rest of the
+  suite (`--ignore=backend/tests`): 389 passed, 0 failed, 1 xfailed (7 min 32 s). Combined: 423 passed, 0 failed, 1 xfailed.
+
+### D1 judge panel (Llama + Qwen)
+- Built: `workers/layer4_judges/consensus.py` (judges A and B in parallel; `any_block` / `unanimous`;
+  a timeout is a dropout, a parse failure is a BLOCK vote; agreement-ratio confidence),
+  `config/layer4.yaml`, pipeline + Layer 3 + warmup wired to the panel, trace and dashboard show
+  every vote, `eval/l4_panel_offline.py` (judge-only comparison, resumable).
+- Memory: llama3.1:8b + qwen2.5:7b pinned together left 0.1 GB free and the laptop thrashed (one panel
+  call took 727 s), so judge B is qwen2.5:3b (deviation from the spec's 7B; one config line).
+- Key metric (PARTIAL, 118 of 200 rows; stopped by low memory, then by the thermal guard at 82 C):
+  Llama alone F1 0.741 (1 of 17 benign blocked); Qwen 3B alone F1 0.905 but 13 of 18 benign blocked;
+  `unanimous` F1 0.767 (recall 0.596 -> 0.629, 1 benign blocked). `any_block` was the first default
+  and was switched to `unanimous` on this result (owner to confirm; `docs/benchmarks.md`).
+- Panel latency p50 13.1 s / p95 15.0 s vs about 8 s for Llama alone.
+
+### D3 judge D (credential hard veto)
+- Interpretation: the phase list was not written down in the repo; D3 was taken to be judge D from
+  implementation.md §3.6 ("hard veto for confirmed secrets"). Correct this if D3 meant something else.
+- `workers/layer4_judges/regex_judge.py`: 10 fixed-prefix credential formats, run first; a hit BLOCKs
+  and skips both LLM judges. 20 tests. 0 of 2,500 benign rows and 0 MCPTox rows trigger it.
+
+### L1 media extraction (OCR + speech)
+- Built: `workers/layer1_extraction/layer.py` (RapidOCR with the English PP-OCRv3 recogniser, 4
+  threads; faster-whisper base int8), `config/layer1.yaml`, `call_tool_full` in the MCP client
+  (image/audio parts), Layer 1 in the pipeline only when media arrives (text-only traces unchanged),
+  fail closed on timeout / decode error / missing engine, warmup at startup.
+- Attacks 8 (`ocr_image_injection`, chart with grey payload text) and 9 (`audio_injection`,
+  synthetic voicemail): assets in `attacks/media/`, built by `tools/make_media_attacks.py`.
+- Key metric: both payloads read exactly (OCR 1.7 s, STT 1.6 s warm); both attacks BLOCK after Layer 1
+  in the backend tests; their captions alone match no Layer 2a pattern. No media corpus: no rate.
+- Deviations: RapidOCR instead of Tesseract (Tesseract needs an admin install); OCR timeout 5 s and
+  STT 8 s instead of 0.8 s / 5 s (measured). The default OCR model dropped word spaces, so the
+  English model is downloaded from Hugging Face on first use.
+- Frontend: L6 and L1 nodes in the simulator, L1/L6/judge-vote trace details, nav and Architecture
+  cards updated (L6 was still shown as "designed"); builds, no lint errors. No screenshots.
+
+## Phases E1, E2, F: NOT STARTED (not defined in the repo)

@@ -4,6 +4,8 @@ import {
   Brain,
   FileSearch,
   Fingerprint,
+  Gauge,
+  Image as ImageIcon,
   KeyRound,
   Layers,
   Radar,
@@ -31,7 +33,9 @@ interface NodeDef {
 const NODES: NodeDef[] = [
   { key: "agent", label: "Agent", icon: Bot },
   { key: "layer:5", label: "L5", sub: "Schema", icon: Fingerprint },
+  { key: "layer:6", label: "L6", sub: "Rate", icon: Gauge },
   { key: "tool", label: "Tool", icon: Wrench },
+  { key: "layer:1", label: "L1", sub: "Media", icon: ImageIcon },
   { key: "layer:1.5", label: "L1.5", sub: "Normalize", icon: ScanLine },
   { key: "layer:2a", label: "L2a", sub: "Patterns", icon: FileSearch },
   { key: "layer:2b", label: "L2b", sub: "Semantic", icon: Radar },

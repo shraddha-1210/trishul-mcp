@@ -85,7 +85,7 @@ the core is working end to end.
 |------|--------|-------|
 | Layer 1.5 Normalize | **Live** | Invisible-character, homoglyph and encoding de-obfuscation |
 | Layer 2a Patterns | **Live** | 110 known-attack signatures, Aho-Corasick |
-| Layer 4 AI Judge | **Live (1 judge)** | Llama 3.1 8B via Ollama. The 4-judge panel is designed |
+| Layer 4 AI Judge | **Live (3 of 4 judges)** | Panel: A Llama 3.1 8B + B Qwen 2.5 3B (Ollama), BLOCK when both answering judges say BLOCK; D credential-regex hard veto. C (DeBERTa) is designed |
 | Layer 5 Schema Drift | **Live** | Rug-pull detection with BLAKE3 hashes |
 | Policy Engine | **Live (simple)** | Any BLOCK means BLOCK, fail-closed. Signing is designed |
 | Audit Log | **Live** | SQLite. The HMAC hash chain is designed |
@@ -94,7 +94,7 @@ the core is working end to end.
 | Dashboard | **Live** | React: Dashboard, Attack Simulator, Architecture |
 | Docker setup | **Live** | One `docker compose up --build` runs everything |
 | Data pipeline | **Partly done** | Datasets downloaded, cleaned, deduplicated and split |
-| Layer 1 OCR / speech-to-text | Designed | Tesseract + Whisper |
+| Layer 1 OCR / speech-to-text | **Live** | RapidOCR (images) + faster-whisper base (audio); runs only on media responses, fails closed |
 | Layer 2b Semantic | **Live** | MiniLM embeddings + FAISS HNSW, L2 distance, block <= 0.75 |
 | Layer 3 Cross-call | **Live** | Encrypted per-session buffer; rescans the joined responses and ends the session on a block |
 | Layer 6 Anomaly | **Live** | Static cap (20 calls / 60 s per session) + IsolationForest on synthetic traffic; refused calls never reach the tool or judge |
@@ -188,11 +188,15 @@ For each layer: what it does, an analogy, why it exists, and why this tool.
     to 9 s on a laptop CPU).
   - **Input capped at 6,000 characters:** keeps it within the model's context and time budget.
   - **Model preloaded at startup:** the ~16 s cold load never happens during a demo.
-- **The designed full panel (for independence):**
-  - **A:** Llama 3.1 8B (Meta)
-  - **B:** Qwen 2.5 7B (Alibaba)
-  - **C:** fine-tuned DeBERTa-v3 (Microsoft), a fast classifier
-  - **D:** deterministic regex for secrets
+- **The panel (for independence):**
+  - **A:** Llama 3.1 8B (Meta). Live.
+  - **B:** Qwen 2.5 (Alibaba). Live as the 3B model: 8B + 7B together did not fit in this
+    laptop's RAM (it thrashed; one call took 727 s). The 7B is one config line away.
+  - **C:** fine-tuned DeBERTa-v3 (Microsoft), a fast classifier. Designed, not built.
+  - **D:** deterministic regex for credentials. Live, runs first; a hit blocks without asking A or B.
+  - A and B run in parallel; BLOCK only when both answering judges say BLOCK. "Either one"
+    was the first design, but Qwen 3B flagged 13 of 18 benign texts, so it would have blocked
+    most normal traffic. If one judge times out, the other decides; if both do, BLOCK.
   - Different companies and training styles mean one trick is less likely to fool all of them.
 
 ### Policy Engine, LIVE

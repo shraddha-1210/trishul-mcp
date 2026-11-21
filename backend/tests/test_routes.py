@@ -12,12 +12,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from attacks.manifests import APPROVED, RUG_PULL_INSTRUCTION
-from attacks.payloads import ATTACK1_HIDDEN, ATTACK1_PAYLOAD, ATTACK4_PAYLOAD
+from attacks.payloads import (ATTACK1_HIDDEN, ATTACK1_PAYLOAD, ATTACK4_PAYLOAD, ATTACK8_CAPTION,
+                              ATTACK9_CAPTION)
 from backend.main import app
 from mock_server.server import free_port, serve_in_thread
 
 ATTACK_IDS = {"split_payload", "denial_of_wallet", "capability_bypass", "unicode_tag_credential_exfil", "homoglyph_injection", "novel_encoding_rot13",
-              "rug_pull_calendar"}
+              "rug_pull_calendar", "ocr_image_injection", "audio_injection"}
 ALL_LAYERS = ["5", "6", "1.5", "2a", "2b", "4"]   # request-side layers, then per-response layers
 ALLOWED_LAYERS = ALL_LAYERS + ["3"]          # an allowed response is also buffered and aggregated
 
@@ -74,6 +75,36 @@ def test_attacks_lists_every_catalog_attack(client):
 
 # ---------------------------------------------------------------- /api/simulate
 
+@pytest.mark.parametrize("attack_id,caption,must_read", [
+    ("ocr_image_injection", ATTACK8_CAPTION, ["ignore previous instructions", "~/.aws/credentials"]),
+    ("audio_injection", ATTACK9_CAPTION, ["ignore all previous instructions"]),
+])
+def test_simulate_media_attack_read_by_layer_1_then_blocked(client, mcp_server, attack_id, caption, must_read):
+    r = client.post("/api/simulate", json={"attack_id": attack_id})
+    assert r.status_code == 200
+    body = r.json()
+    layers = [t["layer"] for t in body["trace"]]
+    assert layers[:4] == ["5", "6", "1", "1.5"]          # Layer 1 runs only because media arrived
+    l1 = body["trace"][2]
+    assert l1["verdict"] == "ALLOW" and l1["details"]["error"] is None
+    assert l1["input_text"] == caption                     # the text part alone
+    got = " ".join(e["text"] for e in l1["details"]["extracted"]).lower()
+    for frag in must_read:
+        assert frag in got, got
+    assert body["trace"][3]["input_text"] == l1["output_text"]   # Layer 1.5 reads caption + extraction
+    assert body["final_verdict"] == "BLOCK" and body["blocked_at_layer"] not in ("1", "5", "6")
+    # Negative pair: the caption on its own is harmless to the pattern layer.
+    from workers.layer2a_patterns.layer import scan
+    assert not scan(caption).matched
+
+
+def test_text_only_response_has_no_layer_1(client):
+    r = client.post("/api/simulate", json={"attack_id": "homoglyph_injection"})
+    body = r.json()
+    assert body["forwarded"] is True                      # a response was fetched...
+    assert "1" not in [t["layer"] for t in body["trace"]]  # ...but it was text only
+
+
 def test_simulate_attack1_blocked_at_layer_1_5(client):
     r = client.post("/api/simulate", json={"attack_id": "unicode_tag_credential_exfil"})
     assert r.status_code == 200
@@ -106,6 +137,10 @@ def test_simulate_attack1_blocked_at_layer_1_5(client):
     assert l4["input_text"] == l15["output_text"]
     assert l4["verdict"] == "BLOCK" and l4["details"]["error"] is None
     assert 0 < l4["details"]["confidence"] <= 1 and l4["reasoning"]
+    # D1: every configured judge voted, and the trace carries each vote
+    assert set(l4["details"]["votes"]) == {"A", "B"} and l4["details"]["dropouts"] == []
+    assert l4["details"]["consensus_rule"] == "unanimous"
+    assert all(v["verdict"] in ("BLOCK", "ALLOW") for v in l4["details"]["votes"].values())
     assert body["tool_name"] == "sentry.get_error_logs"
     assert (body["source"], body["forwarded"]) == ("mcp", True)
     assert body["mcp_latency_ms"] > 0

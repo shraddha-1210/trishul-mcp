@@ -1,8 +1,11 @@
 import {
   AlertTriangle,
+  Gauge,
   HelpCircle,
+  Image as ImageIcon,
   KeyRound,
   type LucideIcon,
+  Mic,
   RefreshCcw,
   ShieldAlert,
   SplitSquareHorizontal,
@@ -16,6 +19,9 @@ export const ATTACK_ICONS: Record<string, LucideIcon> = {
   rug_pull_calendar: RefreshCcw,
   split_payload: SplitSquareHorizontal,
   capability_bypass: KeyRound,
+  denial_of_wallet: Gauge,
+  ocr_image_injection: ImageIcon,
+  audio_injection: Mic,
 }
 
 export const SEVERITY_CLASS: Record<string, string> = {
@@ -26,6 +32,8 @@ export const SEVERITY_CLASS: Record<string, string> = {
 
 export const LAYER_NAMES: Record<string, string> = {
   "5": "Schema Drift",
+  "6": "Anomaly",
+  "1": "Media",
   "1.5": "Normalize",
   "2a": "Patterns",
   "2b": "Semantic",

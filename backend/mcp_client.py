@@ -85,7 +85,19 @@ async def fetch_manifest(tool_name: str, url: str | None = None) -> tuple[dict, 
 async def call_tool(tool_name: str, arguments: dict[str, Any], url: str | None = None, *,
                     token: str | None = None) -> tuple[str, float]:
     """tools/call, presenting `token` as the capability token. Returns (concatenated text
-    content, latency_ms). Raises CapabilityDenied if the server answers 401 or 403."""
+    content, latency_ms). Raises CapabilityDenied if the server answers 401 or 403, and
+    ToolServerError if the result carries media (use call_tool_full for that)."""
+    text, media, ms = await call_tool_full(tool_name, arguments, url, token=token)
+    if media:
+        raise ToolServerError(f"tool {tool_name!r} returned non-text content (unsupported here)")
+    return text, ms
+
+
+async def call_tool_full(tool_name: str, arguments: dict[str, Any], url: str | None = None, *,
+                         token: str | None = None) -> tuple[str, list[dict], float]:
+    """Like call_tool, but image and audio content parts are returned too, as
+    [{"part_id", "kind", "mime_type", "data" (base64)}], for Layer 1. Any other content type
+    (embedded resources, links) is still refused."""
     url = url or server_url()
     t0 = time.perf_counter()
     refusal: dict[str, Any] = {}
@@ -126,6 +138,8 @@ async def call_tool(tool_name: str, arguments: dict[str, Any], url: str | None =
     texts = [c.text for c in result.content if getattr(c, "type", None) == "text"]
     if result.is_error:
         raise ToolServerError(f"tool {tool_name!r} returned an error: {' '.join(texts)}")
-    if len(texts) != len(result.content):
-        raise ToolServerError(f"tool {tool_name!r} returned non-text content (unsupported in demo)")
-    return "".join(texts), (time.perf_counter() - t0) * 1000
+    media = [{"part_id": f"{c.type}-{i}", "kind": c.type, "mime_type": c.mime_type, "data": c.data}
+             for i, c in enumerate(result.content) if getattr(c, "type", None) in ("image", "audio")]
+    if len(texts) + len(media) != len(result.content):
+        raise ToolServerError(f"tool {tool_name!r} returned unsupported content (only text, image, audio)")
+    return "".join(texts), media, (time.perf_counter() - t0) * 1000

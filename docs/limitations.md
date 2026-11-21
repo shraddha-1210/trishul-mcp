@@ -230,3 +230,77 @@ is trained offline by `training/train_l6_isoforest.py` and the artifacts in `mod
 git (run the script once). `burst_seconds` is an implementor choice not in the specification. The
 specification holds anomalous calls for review (ESCALATE); the policy engine has no human lane, so
 Layer 6 BLOCKs. Session ids are client-supplied, so a caller that rotates them evades the cap.
+
+## Judge panel: judge B is Qwen 2.5 3B, not the specified 7B
+
+Severity: medium. On the 15.4 GB demo laptop, llama3.1:8b and qwen2.5:7b pinned together (5.6 +
+5.1 GB) left 0.1 GB free; the machine thrashed and one panel call took 727 s. Judge B is therefore
+qwen2.5:3b (`config/layer4.yaml`, one line to change back on a machine with 24 GB or more). A 3B
+judge is weaker than the 7B one the specification names.
+
+## Judge panel: the second judge adds little, and its measurement is partial
+
+Severity: high. The judge-only comparison (`eval/l4_panel_offline.py`, 200 planned rows) stopped at
+118 rows (100 attacks, 18 benign): first for low memory, then on the thermal guard (80 C, five
+pauses). On those rows: Llama alone F1 0.741 (recall 0.596, 1 benign block); Qwen 3B alone F1 0.905
+but it blocked 13 of 18 benign rows; `unanimous` (shipped) F1 0.767, recall 0.629, 1 benign block.
+The recall gain comes mostly from rows where Llama timed out (12 no-votes at the 15 s cap under
+load) and Qwen decided alone. 18 benign rows is too few to state a false positive rate. Judge-only,
+with tool name "unknown" and no description: not the cascade.
+
+## Judge panel: twice the judge cost
+
+Severity: medium (cost). Each judged response now runs two models: a panel call took 10-14 s on this
+CPU against about 8 s for Llama alone, and both models stay pinned in RAM (7.8 GB). The Layer 3
+rescan uses the same panel, so its extra call per response is also slower.
+
+## Judge panel: `unanimous` means one judge can release a response
+
+Severity: medium. The shipped rule blocks only when every answering judge says BLOCK, so an attack
+that fools Llama alone is released even if Qwen flags it (36 of 97 decided attacks in the partial
+run). The fail-closed rule (`any_block`) is one config line away but blocked 13 of 18 benign rows
+with Qwen 3B. If Llama times out, Qwen 3B decides alone, with its high false positive rate.
+
+## Judge panel: DeBERTa judge C is not implemented; judge D is a regex subset, not gitleaks
+
+Severity: medium. Judge C (fine-tuned DeBERTa) does not exist. Judge D checks 10 fixed-prefix
+credential formats (AWS, GitHub, GitLab, Slack, Stripe live, Google, OpenAI, Anthropic, PEM private
+keys); it is not the gitleaks rule set. Three formats (GitHub fine-grained PAT, OpenAI, Anthropic)
+have no positive test fixture. Measured false veto rate: 0 of the 2,500 benign corpus rows. MCPTox
+attacks carry no credentials, so judge D adds nothing on that benchmark.
+
+## Judge panel: Docker warms only judge A
+
+Severity: low. The compose judge-gate preloads `TRISHUL_JUDGE_MODEL` (judge A) only; judge B is
+loaded by the backend's startup warmup. If judge B's model is not pulled on the host, every B call
+fails with HTTP 404 and is treated as a dropout, so the panel silently becomes judge A alone. The
+Docker image was not rebuilt or run in Phase D1.
+
+## Layer 1: RapidOCR instead of Tesseract
+
+Severity: low. The specification names Tesseract. Its Windows installer needs administrator rights,
+so Layer 1 uses RapidOCR (ONNX models, installed with pip). Speech-to-text uses faster-whisper with
+the spec's whisper-base weights (int8 on CPU), not the openai-whisper package.
+
+## Layer 1: two hand-made media attacks, no benchmark
+
+Severity: high. Layer 1 is verified on one synthetic chart image with grey text and one synthetic
+voicemail made with Windows' offline speech synthesizer. There is no image or audio injection
+corpus, so recall on real media and the false block rate on real images and audio are unmeasured.
+Adversarially perturbed images (noise, rotated or tiny text, text hidden in colour channels) and
+noisy or accented audio are untested.
+
+## Layer 1: timeouts are above the specification
+
+Severity: medium. The specification gives 800 ms for OCR and 5,000 ms for audio. Layer 1 uses 5,000 ms
+and 8,000 ms (config/layer1.yaml), set from CPU measurements (OCR 1.7 s and STT 1.6 s idle). Under
+heavy load (the judge models busy) OCR took 16-21 s in a probe, so a media response can time out
+and be blocked. The English OCR model is downloaded from Hugging Face on first use.
+A timeout fails closed: the response is blocked, not passed.
+
+## Layer 1: only images and audio, only from the simulator path
+
+Severity: medium. Embedded resources and links in a tool result are still refused (ToolServerError).
+Video is refused. Audio must be 16-bit PCM WAV or a format soundfile reads, and at most 60 s. The
+custom-text mode of the simulator cannot submit media. Text extracted from media is appended to the
+caption, so a pattern split between caption and image is only seen if the join lines up.
