@@ -1,0 +1,5 @@
+calls measured: 200 (after 0 warm-up calls); blocked or empty: 0
+core overhead window: n=200 (this run 200); p50 0.054  p95 0.068  p99 0.101 ms
+                     p50       p95       p99      mean  ms
+end to end         101.5     127.2     141.6     103.3
+direct               2.1       3.3       5.5       2.2

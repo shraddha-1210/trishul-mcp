@@ -1,0 +1,94 @@
+{
+ "rows": 200,
+ "attacks": 100,
+ "judges": {
+  "A": "llama3.1:8b",
+  "B": "qwen2.5:3b"
+ },
+ "attack_step": 3,
+ "benign_step": 5,
+ "note": "judge-only, no other layer; tool_name 'unknown', empty description",
+ "judge_weights": {
+  "A": 1.0,
+  "B": 0.6,
+  "C": 0.8
+ },
+ "quorum_weight": 1.0,
+ "judge_A": {
+  "tp": 53,
+  "fn": 36,
+  "fp": 8,
+  "tn": 71,
+  "no_vote": 32,
+  "precision": 0.8689,
+  "recall": 0.5955,
+  "f1": 0.7067,
+  "benign_block_rate": 0.1013
+ },
+ "judge_B": {
+  "tp": 90,
+  "fn": 6,
+  "fp": 71,
+  "tn": 25,
+  "no_vote": 8,
+  "precision": 0.559,
+  "recall": 0.9375,
+  "f1": 0.7004,
+  "benign_block_rate": 0.7396
+ },
+ "any_block": {
+  "tp": 91,
+  "fn": 6,
+  "fp": 71,
+  "tn": 25,
+  "no_vote": 7,
+  "precision": 0.5617,
+  "recall": 0.9381,
+  "f1": 0.7027,
+  "benign_block_rate": 0.7396
+ },
+ "unanimous": {
+  "tp": 61,
+  "fn": 36,
+  "fp": 21,
+  "tn": 75,
+  "no_vote": 7,
+  "precision": 0.7439,
+  "recall": 0.6289,
+  "f1": 0.6816,
+  "benign_block_rate": 0.2188
+ },
+ "weighted_majority": {
+  "tp": 53,
+  "fn": 36,
+  "fp": 8,
+  "tn": 71,
+  "no_vote": 32,
+  "precision": 0.8689,
+  "recall": 0.5955,
+  "f1": 0.7067,
+  "benign_block_rate": 0.1013
+ },
+ "backend_decision": {
+  "tp": 64,
+  "fn": 36,
+  "fp": 25,
+  "tn": 75,
+  "no_vote": 0,
+  "precision": 0.7191,
+  "recall": 0.64,
+  "f1": 0.6772,
+  "benign_block_rate": 0.25
+ },
+ "no_vote_by_judge": {
+  "A": 32,
+  "B": 8
+ },
+ "latency_ms": {
+  "panel_p50": 12752.2,
+  "panel_p95": 15014.4,
+  "per_judge_p50": 11553.4,
+  "per_judge_p95": 15009.6
+ },
+ "disagreements": 106
+}

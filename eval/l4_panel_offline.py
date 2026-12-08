@@ -45,7 +45,8 @@ def load_rows(attack_step: int, benign_step: int) -> list[dict]:
     return rows
 
 
-def score(records: list[dict], judges: list[str]) -> dict:
+def score(records: list[dict], judges: list[str], weights: dict[str, float] | None = None,
+          quorum: float = 1.0) -> dict:
     def metrics(pred_fn) -> dict:
         tp = fp = tn = fn = undecided = 0
         for r in records:
@@ -71,13 +72,30 @@ def score(records: list[dict], judges: list[str]) -> dict:
         def f(votes):
             vs = {j: consensus.Vote(j, votes[j]["model"], votes[j]["verdict"], None, "", 0.0,
                                     votes[j]["error"]) for j in judges}
-            verdict, _, err, _ = consensus.combine(vs, name)
-            return None if err == "panel_unavailable" else int(verdict == "BLOCK")
+            # weighted_majority uses the configured weights and quorum; a row without quorum has no
+            # panel decision (the backend's degraded lane decides it) and counts as no_vote here.
+            verdict, _, err, _ = consensus.combine(vs, name, weights, quorum)
+            return None if err in ("panel_unavailable", "no_quorum") else int(verdict == "BLOCK")
         return f
+
+    def backend(votes):
+        """What the backend decides for this row (workers/layer4_judges/consensus.py panel()):
+        weighted majority when a quorum forms; otherwise a BLOCK vote from any judge holds, no
+        vote at all fails closed, and an all-ALLOW sub-quorum goes to the degraded lane, which
+        allows it here (tool 'unknown' is not sensitive and no upstream layer ran)."""
+        vs = {j: consensus.Vote(j, votes[j]["model"], votes[j]["verdict"], None, "", 0.0,
+                                votes[j]["error"]) for j in judges}
+        verdict, _, err, _ = consensus.combine(vs, "weighted_majority", weights, quorum)
+        if err == "no_quorum":
+            return int(any(v.verdict == "BLOCK" for v in vs.values()))
+        return int(verdict == "BLOCK")                     # includes panel_unavailable -> BLOCK
 
     out = {f"judge_{j}": metrics(single(j)) for j in judges}
     for name in consensus.RULES:
         out[name] = metrics(rule(name))
+    out["backend_decision"] = metrics(backend)
+    out["no_vote_by_judge"] = {j: sum(1 for r in records if r["votes"][j]["verdict"] is None)
+                               for j in judges}
     lat = sorted(v["latency_ms"] for r in records for v in r["votes"].values())
     panel_lat = sorted(r["panel_latency_ms"] for r in records)
     q = lambda xs, p: round(xs[min(len(xs) - 1, int(p * len(xs)))], 1) if xs else None
@@ -93,9 +111,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--attack-step", type=int, default=3)
     ap.add_argument("--benign-step", type=int, default=5)
     ap.add_argument("--out-prefix", default="l4_panel_offline")
+    ap.add_argument("--score-only", action="store_true",
+                    help="rescore the recorded rows without loading or calling the judges")
     a = ap.parse_args(argv)
 
     cfg = consensus.load_config()
+    if a.score_only:
+        return write_summary(RESULTS / f"{a.out_prefix}.jsonl", cfg, a)
     rows = load_rows(a.attack_step, a.benign_step)
     jsonl = RESULTS / f"{a.out_prefix}.jsonl"
     done = set()
@@ -119,11 +141,16 @@ def main(argv: list[str] | None = None) -> int:
             if n % 10 == 0:
                 print(f"  {n}/{len(rows)}", flush=True)
 
+    return write_summary(jsonl, cfg, a)
+
+
+def write_summary(jsonl: Path, cfg, a) -> int:
     records = [json.loads(line) for line in jsonl.read_text(encoding="utf-8").splitlines() if line]
     summary = {"rows": len(records), "attacks": sum(r["label"] for r in records),
                "judges": cfg.judges, "attack_step": a.attack_step, "benign_step": a.benign_step,
                "note": "judge-only, no other layer; tool_name 'unknown', empty description",
-               **score(records, list(cfg.judges))}
+               "judge_weights": cfg.judge_weights, "quorum_weight": cfg.quorum_weight,
+               **score(records, list(cfg.judges), cfg.judge_weights, cfg.quorum_weight)}
     out = RESULTS / f"{a.out_prefix}_summary.json"
     out.write_text(json.dumps(summary, indent=1), encoding="utf-8")
     print(json.dumps(summary, indent=1))

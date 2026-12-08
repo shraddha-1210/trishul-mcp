@@ -42,10 +42,18 @@ Measured on held-out data that was frozen before tuning. Full tables and method 
 | MCPTox attacks detected, Layers 2a + 2b, before the judges (673 held out) | **98.7 %** (F1 0.984) |
 | Same, after removing near-duplicates of training rows (326) | 97.2 % |
 | Real-world attacks outside the benchmark's style (465) | 21.7 %, the weak spot |
-| Benign documents blocked (1,250 held out) | **1.04 %** |
+| Benign documents blocked by Layers 2a + 2b (1,250 held out) | **1.04 %** |
+| Judge panel alone, as the backend decides (200 rows: 100 attacks, 100 benign) | 64 % of attacks blocked, **25 % of benign blocked** |
 | End-to-end attack scenarios blocked | **9 of 9** |
-| Reference-monitor overhead, p95 | **0.25 ms** |
-| Judge panel latency on CPU | 8 to 15 s, only on undecided responses; cached repeats are near-free |
+| Reference-monitor overhead (200 warm calls) | p50 0.054 ms, **p95 0.068 ms**, p99 0.101 ms |
+| Benign call end to end, cached verdict (vs. direct to the tool) | p50 101.5 ms (vs. 2.1 ms) |
+| Judge panel latency on CPU | p50 12.8 s, p95 15.0 s on new content; cached repeats skip it |
+
+Every response that Layers 2a and 2b allow is also sent to the judges, so on a CPU the judges are the
+weak point: judge A timed out on 32 of 200 rows (both models share one CPU), and the panel then fails
+closed, which is most of the 25 % benign blocks. Sources:
+`eval/results/l4_panel_offline_summary.json` (`python -m eval.l4_panel_offline`) and
+`eval/results/final_submission/core_latency_20261208.txt` (`tools/core_latency.py`).
 
 | Attack scenario | Stopped by |
 |---|---|
@@ -170,8 +178,12 @@ Stated briefly here; each has evidence and a planned fix in [docs/limitations.md
 
 - Detection depends heavily on the attack corpus: 98.7 % on MCPTox but 21.7 % on real-world attacks
   written in a different style. The judges and the capability layer are the backstop.
-- The judges are small local models on a CPU: 8 to 15 s each, and judge B (qwen2.5:3b) over-blocks,
-  so it cannot block on its own. Under heavy load the panel fails closed more often.
+- The judges are small local models on a CPU: about 13 s at p50, and judge B (qwen2.5:3b) blocks most
+  benign text, so it cannot block on its own when judge A answers. When A times out, B's BLOCK holds
+  (fail closed, so an encoded attack is not released): in the 200-row evaluation the panel blocked
+  25 % of benign documents. A faster judge runtime, Judge C or a longer timeout would reduce this.
+- Layers 3 and 5 have no measured detection rate: Layer 3 is tested on hand-made split payloads, and
+  the Layer 5 rug-pull corpus (216 pairs from 54 real servers) is built but not yet scored.
 - Layer 6 was trained and evaluated on synthetic traffic; on that traffic the static cap does most of
   the work.
 - Media detection is shown on two synthetic files, not measured on a corpus.

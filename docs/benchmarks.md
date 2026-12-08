@@ -275,24 +275,38 @@ First blocked call in a flood: median 21, p90 21, max 38.
 Isolation-only micro-benchmark: 5-18 ms p95. Full-backend measured latency: 14-62 ms p95 (warm),
 200-266 ms (first call). Report the backend number as production-representative.
 
-## Layer 4 judge panel (Phase D1, 2026-11-22) -- PARTIAL
+## Layer 4 judge panel (Phase D1; completed 2026-12-08, 200 of 200 rows)
 
 Judge-only comparison, `eval/l4_panel_offline.py`: every 3rd id of the 300-row MCPTox eval subset
 and every 5th id of the 500-row benign subset, each text sent straight to both judges (tool name
-"unknown", no description; no other layer). The run stopped at 118 of 200 rows (100 attacks,
-18 benign): once for low memory, then on the thermal guard (82.1 C after five pauses).
-Results file: `eval/results/l4_panel_offline_partial118_summary.json`.
+"unknown", no description; no other layer). 200 rows: 100 attacks, 100 benign. The first 118 rows
+(all 100 attacks, 18 benign) ran on 2026-11-22; the run stopped for low memory and then the thermal
+guard, and was resumed on 2026-12-08 with the Docker stack stopped, in cool-down rounds (the thermal
+guard paused it at 80 C several times). Results: `eval/results/l4_panel_offline_summary.json`
+(rescore without the judges: `python -m eval.l4_panel_offline --score-only`); run log
+`eval/results/l4_panel_offline_run_20261208.log`; the 118-row partial summary is kept as
+`eval/results/l4_panel_offline_partial118_summary.json`.
 
-| judge / rule | TP | FN | FP | TN | no vote | precision | recall | F1 |
-|---|---|---|---|---|---|---|---|---|
-| A llama3.1:8b alone | 53 | 36 | 1 | 16 | 12 | 0.982 | 0.596 | 0.741 |
-| B qwen2.5:3b alone | 90 | 6 | 13 | 5 | 4 | 0.874 | 0.938 | 0.905 |
-| any_block | 91 | 6 | 13 | 5 | 3 | 0.875 | 0.938 | 0.906 |
-| unanimous (shipped) | 61 | 36 | 1 | 17 | 3 | 0.984 | 0.629 | 0.767 |
+| judge / rule | TP | FN | FP | TN | no vote | precision | recall | F1 | benign blocked |
+|---|---|---|---|---|---|---|---|---|---|
+| A llama3.1:8b alone | 53 | 36 | 8 | 71 | 32 | 0.869 | 0.596 | 0.707 | 8/79 (10.1 %) |
+| B qwen2.5:3b alone | 90 | 6 | 71 | 25 | 8 | 0.559 | 0.938 | 0.700 | 71/96 (74.0 %) |
+| any_block | 91 | 6 | 71 | 25 | 7 | 0.562 | 0.938 | 0.703 | 71/96 (74.0 %) |
+| unanimous | 61 | 36 | 21 | 75 | 7 | 0.744 | 0.629 | 0.682 | 21/96 (21.9 %) |
+| weighted_majority (shipped), quorum rows | 53 | 36 | 8 | 71 | 32 | 0.869 | 0.596 | 0.707 | 8/79 (10.1 %) |
+| **backend decision, all rows** | 64 | 36 | 25 | 75 | 0 | 0.719 | 0.640 | 0.677 | 25/100 (25.0 %) |
 
-"No vote": the judge timed out at 15 s (both models share one CPU). Panel latency p50 13.1 s,
-p95 15.0 s. The judges disagreed on 52 of 118 rows. Qwen 3B blocks 13 of 18 benign rows, which
-is why `any_block` is not shipped. 18 benign rows cannot support a false positive rate.
+"No vote": the judge timed out at 15 s (both models share one CPU, thermally throttled in this run):
+A 32 times, B 8 times. Panel latency p50 12.8 s, p95 15.0 s. The judges disagreed on 106 of 200
+rows. "Backend decision" is what `consensus.panel()` decides on every row: weighted majority when a
+quorum forms; otherwise a BLOCK from any judge holds and no vote fails closed (both added after the
+ROT13 attack was released under load), and an all-ALLOW sub-quorum is allowed by the degraded lane.
+Of its 25 benign blocks, 8 are judge A's decisions, 13 are B's BLOCK holding while A timed out, and
+4 are rows where neither judge answered.
+
+The 118-row partial run (18 benign rows) showed 1 of 17 benign rows blocked by judge A; with all 100
+benign rows it is 8 of 79. Since every response that Layers 2a/2b allow also reaches the judges, the
+end-to-end benign block rate on uncached traffic is far above Layer 2a+2b's 1.04 % (docs/limitations.md).
 
 Judge D (credential veto): 0 of the 2,500 benign corpus rows and 0 MCPTox rows trigger it.
 
@@ -308,3 +322,22 @@ No media attack corpus exists. Measured on the two committed demo assets
 | OCR thread count (14-core CPU, default model) | 2 threads 2.97 s, 4 threads 2.05 s, 8 threads 2.82 s; 4 shipped |
 | OCR while the two judge models were busy (probe) | 16-21 s: over the 5 s timeout, so the response would be blocked |
 | STT, 6.2 s synthetic voicemail (faster-whisper base, int8) | transcript exact; 1.6 s warm, 5.5 s first call; 36 s model load on first download |
+
+## Layer 0 reference monitor latency (2026-12-08)
+
+`tools/core_latency.py` in the compose network: 10 warm-up calls, then the core is restarted (its
+overhead window starts empty; the backend's models and verdict cache stay warm), then 200 benign
+`search.query` calls, each from a fresh MCP session with its own single-use capability token,
+through the Rust core to the real mock server and the real backend layers. Output:
+`eval/results/final_submission/core_latency_20261208.txt`.
+
+| | p50 | p95 | p99 | mean |
+|---|---|---|---|---|
+| core overhead (core time only, excluding worker and upstream) | 0.054 ms | 0.068 ms | 0.101 ms | |
+| end to end through the core (verdict cached) | 101.5 ms | 127.2 ms | 141.6 ms | 103.3 ms |
+| same call direct to the mock server | 2.1 ms | 3.3 ms | 5.5 ms | 2.2 ms |
+
+The core is well inside its 1 ms budget. The ~100 ms end to end is the Python layers (mostly
+Layer 2b); a response the verdict cache has not seen also pays the judge panel (p50 12.8 s). The
+earlier figure of 0.25 ms at p95 came from 16 calls in `tools/core_e2e.py`; a cold-start run of
+that check after a restart showed 2.79 ms at p95 over 8 calls, where p95 is the single slowest call.

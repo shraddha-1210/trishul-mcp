@@ -427,3 +427,22 @@ budget). Still fails closed. Under heavy load (judges busy, Docker builds) OCR c
 - tools/core_e2e.py: 11/11 scenarios pass with a real MCP client (eval/results/final_submission/core_e2e.txt).
 - Core overhead over 16 tool calls: p50 0.032 ms, p95 0.254 ms, p99 1.314 ms (spec: < 0.5 / 1 / 2 ms).
   n is small; not measured under concurrent agent load.
+
+## Judge panel blocks a quarter of benign text on this CPU (measured 2026-12-08)
+
+Severity: high (availability, not safety). In the completed 200-row judge evaluation (100 attacks,
+100 benign; docs/benchmarks.md, Layer 4), the backend's panel decision blocks 64 % of attacks and
+**25 % of benign documents**. Of the 25 benign blocks, 8 are judge A's own decisions, 13 are judge
+B's BLOCK holding while A timed out (A had no vote on 32 of 200 rows at the 15 s timeout; both
+models share one CPU), and 4 are rows where neither judge answered (fail closed).
+
+Every response Layers 2a and 2b allow is sent to the judges (owner decision 2026-11-13), so this
+applies to benign traffic the verdict cache has not seen: the 1.04 % benign rate of Layers 2a+2b is
+not the end-to-end rate. The 118-row partial run had suggested 1 of 17; it had only 18 benign rows.
+
+The rule that B's BLOCK holds when A has no vote is deliberate: without it, the ROT13 attack was
+released under load (2026-12-07). Owner decision 2026-12-08: keep the design for the review and
+report the cost. Options, in order of cost: raise the judge timeout to 25 s (fewer A timeouts;
+slower), a faster judge runtime (GPU or quantised server), a passing Judge C (a third vote keeps
+quorum), or a larger judge B. The evaluation sends text without the tool's real description, which
+the backend supplies, so the live rate may differ.

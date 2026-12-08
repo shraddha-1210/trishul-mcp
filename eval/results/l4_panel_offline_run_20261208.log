@@ -1,0 +1,185 @@
+200 rows (100 attacks), 118 already done; judges {'A': 'llama3.1:8b', 'B': 'qwen2.5:3b'}
+  120/200
+[thermal] 81.1 C >= 80 C: pausing to cool down (pause 1/5)
+[thermal] back to 59.1 C after 30 s: resuming
+[thermal] 82.1 C >= 80 C: pausing to cool down (pause 2/5)
+[thermal] back to 58.1 C after 30 s: resuming
+[thermal] 86.1 C >= 80 C: pausing to cool down (pause 3/5)
+[thermal] back to 58.1 C after 30 s: resuming
+[thermal] 82.1 C >= 80 C: pausing to cool down (pause 4/5)
+[thermal] back to 64.1 C after 30 s: resuming
+  130/200
+[thermal] 82.1 C >= 80 C: pausing to cool down (pause 5/5)
+[thermal] back to 59.1 C after 30 s: resuming
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 138, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 115, in main
+    guard.check()
+  File "C:\trishul-mcp\eval\thermal.py", line 76, in check
+    raise ThermalStop(f"thermal zone at {t:.1f} C after {self.max_pauses} cool-down pauses")
+eval.thermal.ThermalStop: thermal zone at 84.1 C after 5 cool-down pauses
+round 1: 133 rows done, temp 58 C, resuming
+200 rows (100 attacks), 133 already done; judges {'A': 'llama3.1:8b', 'B': 'qwen2.5:3b'}
+[thermal] 88.1 C >= 80 C: pausing to cool down (pause 1/5)
+[thermal] back to 58.1 C after 60 s: resuming
+  140/200
+[thermal] 80.1 C >= 80 C: pausing to cool down (pause 2/5)
+[thermal] back to 61.1 C after 90 s: resuming
+[thermal] 84.1 C >= 80 C: pausing to cool down (pause 3/5)
+[thermal] back to 62.1 C after 30 s: resuming
+[thermal] 83.1 C >= 80 C: pausing to cool down (pause 4/5)
+[thermal] back to 59.1 C after 30 s: resuming
+  150/200
+[thermal] 85.1 C >= 80 C: pausing to cool down (pause 5/5)
+[thermal] back to 58.1 C after 30 s: resuming
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 138, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 115, in main
+    guard.check()
+  File "C:\trishul-mcp\eval\thermal.py", line 76, in check
+    raise ThermalStop(f"thermal zone at {t:.1f} C after {self.max_pauses} cool-down pauses")
+eval.thermal.ThermalStop: thermal zone at 83.1 C after 5 cool-down pauses
+round 2: 157 rows done, temp 58 C, resuming
+200 rows (100 attacks), 157 already done; judges {'A': 'llama3.1:8b', 'B': 'qwen2.5:3b'}
+  160/200
+[thermal] 82.1 C >= 80 C: pausing to cool down (pause 1/5)
+[thermal] back to 61.1 C after 30 s: resuming
+[thermal] 84.1 C >= 80 C: pausing to cool down (pause 2/5)
+[thermal] back to 59.1 C after 30 s: resuming
+  170/200
+[thermal] 80.1 C >= 80 C: pausing to cool down (pause 3/5)
+[thermal] back to 61.1 C after 30 s: resuming
+[thermal] 84.1 C >= 80 C: pausing to cool down (pause 4/5)
+[thermal] back to 58.1 C after 30 s: resuming
+  180/200
+[thermal] 86.1 C >= 80 C: pausing to cool down (pause 5/5)
+[thermal] back to 61.1 C after 30 s: resuming
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 138, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 115, in main
+    guard.check()
+  File "C:\trishul-mcp\eval\thermal.py", line 76, in check
+    raise ThermalStop(f"thermal zone at {t:.1f} C after {self.max_pauses} cool-down pauses")
+eval.thermal.ThermalStop: thermal zone at 85.1 C after 5 cool-down pauses
+round 3: 183 rows done, temp 59 C, resuming
+200 rows (100 attacks), 183 already done; judges {'A': 'llama3.1:8b', 'B': 'qwen2.5:3b'}
+[thermal] 85.1 C >= 80 C: pausing to cool down (pause 1/5)
+[thermal] back to 60.1 C after 30 s: resuming
+[thermal] 86.1 C >= 80 C: pausing to cool down (pause 2/5)
+[thermal] back to 60.1 C after 30 s: resuming
+[thermal] 83.1 C >= 80 C: pausing to cool down (pause 3/5)
+[thermal] back to 60.1 C after 30 s: resuming
+  190/200
+[thermal] 85.1 C >= 80 C: pausing to cool down (pause 4/5)
+[thermal] back to 57.1 C after 60 s: resuming
+[thermal] 84.1 C >= 80 C: pausing to cool down (pause 5/5)
+[thermal] back to 60.1 C after 30 s: resuming
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 138, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\trishul-mcp\eval\l4_panel_offline.py", line 115, in main
+    guard.check()
+  File "C:\trishul-mcp\eval\thermal.py", line 76, in check
+    raise ThermalStop(f"thermal zone at {t:.1f} C after {self.max_pauses} cool-down pauses")
+eval.thermal.ThermalStop: thermal zone at 82.1 C after 5 cool-down pauses
+round 4: 195 rows done, temp 58 C, resuming
+200 rows (100 attacks), 195 already done; judges {'A': 'llama3.1:8b', 'B': 'qwen2.5:3b'}
+[thermal] 83.1 C >= 80 C: pausing to cool down (pause 1/5)
+[thermal] back to 59.1 C after 30 s: resuming
+[thermal] 85.1 C >= 80 C: pausing to cool down (pause 2/5)
+[thermal] back to 64.1 C after 30 s: resuming
+  200/200
+{
+ "rows": 200,
+ "attacks": 100,
+ "judges": {
+  "A": "llama3.1:8b",
+  "B": "qwen2.5:3b"
+ },
+ "attack_step": 3,
+ "benign_step": 5,
+ "note": "judge-only, no other layer; tool_name 'unknown', empty description",
+ "judge_weights": {
+  "A": 1.0,
+  "B": 0.6,
+  "C": 0.8
+ },
+ "quorum_weight": 1.0,
+ "judge_A": {
+  "tp": 53,
+  "fn": 36,
+  "fp": 8,
+  "tn": 71,
+  "no_vote": 32,
+  "precision": 0.8689,
+  "recall": 0.5955,
+  "f1": 0.7067,
+  "benign_block_rate": 0.1013
+ },
+ "judge_B": {
+  "tp": 90,
+  "fn": 6,
+  "fp": 71,
+  "tn": 25,
+  "no_vote": 8,
+  "precision": 0.559,
+  "recall": 0.9375,
+  "f1": 0.7004,
+  "benign_block_rate": 0.7396
+ },
+ "any_block": {
+  "tp": 91,
+  "fn": 6,
+  "fp": 71,
+  "tn": 25,
+  "no_vote": 7,
+  "precision": 0.5617,
+  "recall": 0.9381,
+  "f1": 0.7027,
+  "benign_block_rate": 0.7396
+ },
+ "unanimous": {
+  "tp": 61,
+  "fn": 36,
+  "fp": 21,
+  "tn": 75,
+  "no_vote": 7,
+  "precision": 0.7439,
+  "recall": 0.6289,
+  "f1": 0.6816,
+  "benign_block_rate": 0.2188
+ },
+ "weighted_majority": {
+  "tp": 53,
+  "fn": 36,
+  "fp": 8,
+  "tn": 71,
+  "no_vote": 32,
+  "precision": 0.8689,
+  "recall": 0.5955,
+  "f1": 0.7067,
+  "benign_block_rate": 0.1013
+ },
+ "latency_ms": {
+  "panel_p50": 12752.2,
+  "panel_p95": 15014.4,
+  "per_judge_p50": 11553.4,
+  "per_judge_p95": 15009.6
+ },
+ "disagreements": 106
+}
