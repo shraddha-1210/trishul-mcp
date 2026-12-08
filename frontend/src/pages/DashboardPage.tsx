@@ -3,6 +3,8 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   FileDiff,
+  Gauge,
+  ImageIcon,
   Layers,
   type LucideIcon,
   Radar,
@@ -19,27 +21,23 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCountUp } from "@/hooks/useCountUp"
 import { API_URL } from "@/lib/api"
-import { ATTACK_ICONS, LAYER_NAMES } from "@/lib/attackMeta"
-import type { AuditPage, AuditRow, Metrics } from "@/lib/types"
+import { ATTACK_ICONS } from "@/lib/attackMeta"
+import type { AuditPage, AuditRow, Stats } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { displayStatus, STATUS_STYLES } from "@/components/StatusBadge"
 import { StatusDot } from "@/layout/Sidebar"
-import { CAPABILITIES, type LayerStatus } from "@/layout/nav"
-import { useMetricsStore } from "@/stores/metrics"
+import { useLayerNames, useSystemStore } from "@/stores/system"
 
 const REFRESH_MS = 5000
-const HEALTH_LAYERS = ["1.5", "2a", "2b", "3", "4", "5"]
 const LAYER_ICONS: Record<string, LucideIcon> = {
+  "6": Gauge,
+  "1": ImageIcon,
   "1.5": ScanText,
   "2a": Regex,
   "2b": Radar,
   "3": Layers,
   "4": Scale,
   "5": FileDiff,
-}
-
-/** Build status of a layer, from the sidebar capability list ("Layer 1.5 Normalize" -> "1.5"). */
-function layerStatus(id: string): LayerStatus {
-  return CAPABILITIES.find((c) => c.label.startsWith(`Layer ${id} `))?.status ?? "designed"
 }
 
 function relativeTime(iso: string) {
@@ -156,23 +154,30 @@ function MetricCard({
 }
 
 export function DashboardPage() {
-  const { metrics, recentAudit, setMetrics, setRecentAudit } = useMetricsStore()
+  const [stats, setStats] = useState<Stats | null>(null)
+  const [recentAudit, setRecentAudit] = useState<AuditRow[]>([])
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
+  const system = useSystemStore((s) => s.status)
+  const config = useSystemStore((s) => s.config)
+  const LAYER_NAMES = useLayerNames()
+  // Detection layers that are built, in pipeline order as the backend lists them.
+  const healthLayers = (system?.components ?? []).filter((c) => c.build === "live" && c.key in LAYER_ICONS)
 
+  // Real rows only: /api/stats and include_seeded=false both leave out the seeded demo history.
   const load = useCallback(async () => {
     try {
-      const [m, a] = await Promise.all([
-        fetch(`${API_URL}/api/metrics`).then((r) => r.json() as Promise<Metrics>),
-        fetch(`${API_URL}/api/audit?limit=200`).then((r) => r.json() as Promise<AuditPage>),
+      const [s, a] = await Promise.all([
+        fetch(`${API_URL}/api/stats`).then((r) => r.json() as Promise<Stats>),
+        fetch(`${API_URL}/api/audit?limit=200&include_seeded=false`).then((r) => r.json() as Promise<AuditPage>),
       ])
-      setMetrics(m)
+      setStats(s)
       setRecentAudit(a.items)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
-  }, [setMetrics, setRecentAudit])
+  }, [])
 
   useEffect(() => {
     load()
@@ -194,38 +199,39 @@ export function DashboardPage() {
           error ? (
             <span className="text-xs text-block">backend unreachable: {error}</span>
           ) : (
-            <span className="text-xs text-muted-foreground">refreshing every 5s</span>
+            <span className="text-xs text-muted-foreground">
+              real runs only{stats ? ` (${stats.seeded_rows_excluded} seeded demo rows excluded)` : ""} · refreshing every {REFRESH_MS / 1000}s
+            </span>
           )
         }
       />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <MetricCard
-          label="Total Requests"
-          value={metrics?.total_requests ?? null}
+          label="Requests Inspected"
+          value={stats?.requests ?? null}
           format={(n) => Math.round(n).toString()}
           trend={chip(trend?.requests)}
         />
         <MetricCard
-          label="Attacks Blocked"
-          value={metrics?.blocks ?? null}
+          label="Blocked"
+          value={stats?.blocks ?? null}
           format={(n) => Math.round(n).toString()}
-          accent="text-allow"
+          accent="text-block"
           primary
           trend={chip(trend?.blocks)}
         />
         <MetricCard
-          label="Attack Success Rate"
-          value={metrics ? metrics.attack_success_rate * 100 : null}
-          format={(n) => `${n.toFixed(1)}%`}
-          accent={metrics && metrics.attack_success_rate > 0 ? "text-block" : "text-allow"}
-          trend={chip(trend?.successRate, false)}
+          label="Allowed"
+          value={stats?.allows ?? null}
+          format={(n) => Math.round(n).toString()}
+          accent="text-allow"
         />
         <MetricCard
-          label="Avg Latency"
-          value={metrics?.avg_latency_ms ?? null}
-          format={(n) => Math.round(n).toString()}
-          unit="ms"
+          label="Latency P50 / P95"
+          value={stats ? (stats.latency_ms.p50 ?? 0) : null}
+          format={(n) => `${Math.round(n)}`}
+          unit={stats?.latency_ms.p95 != null ? `/ ${Math.round(stats.latency_ms.p95)} ms` : "ms"}
           trend={chip(trend?.avgLatency, false)}
         />
       </div>
@@ -240,25 +246,31 @@ export function DashboardPage() {
         </Card>
 
         <Card className="gap-4 px-6 py-5 shadow-md">
-          <span className="text-sm font-medium">Layer health</span>
-          <div className="grid flex-1 grid-cols-2 gap-3">
-            {HEALTH_LAYERS.map((id) => {
-              const stats = metrics?.per_layer_stats[id]
-              const status = layerStatus(id)
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm font-medium">Per-layer catches</span>
+            <span className="text-xs text-muted-foreground">final-verdict layer, real runs</span>
+          </div>
+          <div className="grid flex-1 grid-cols-2 gap-3 2xl:grid-cols-4">
+            {!system && Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
+            {healthLayers.map((comp) => {
+              const id = comp.key
+              const ls = stats?.per_layer[id]
+              const status = displayStatus(comp)
               const live = status === "live"
               const Icon = LAYER_ICONS[id] ?? ShieldAlert
               return (
                 <div
                   key={id}
+                  title={`${comp.runtime}: ${comp.detail}`}
                   className={cn(
                     "flex flex-col gap-3 rounded-xl border p-4",
-                    live ? "bg-surface-2" : "border-amber-dot/30 bg-amber-soft",
+                    live ? "bg-surface-2" : status === "degraded" ? "border-amber-dot/30 bg-amber-soft" : "border-block/30 bg-block-soft",
                   )}
                 >
                   <span
                     className={cn(
                       "flex size-8 items-center justify-center rounded-lg",
-                      live ? "bg-allow-soft text-allow" : "bg-amber-soft text-amber",
+                      STATUS_STYLES[status].className,
                     )}
                   >
                     <Icon className="size-4" strokeWidth={1.75} />
@@ -269,11 +281,11 @@ export function DashboardPage() {
                   </div>
                   <div className="mt-auto flex items-center gap-2">
                     <StatusDot status={status} />
-                    <span className={cn("text-[12px] font-medium", live ? "text-allow" : "text-amber")}>
-                      {live ? "Live" : "Designed"}
+                    <span className={cn("text-[12px] font-medium", STATUS_STYLES[status].className, "bg-transparent")}>
+                      {live ? `${ls?.catches ?? 0} caught` : comp.runtime}
                     </span>
                     <span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {stats ? `${stats.avg_latency_ms.toFixed(1)} ms` : "—"}
+                      {ls?.p50_ms != null ? `p50 ${ls.p50_ms.toFixed(ls.p50_ms < 10 ? 1 : 0)} ms` : "—"}
                     </span>
                   </div>
                 </div>
@@ -286,15 +298,17 @@ export function DashboardPage() {
       <Card className="mt-4 gap-4 px-6 py-5 shadow-md" data-testid="capability-card">
         <div className="flex items-baseline justify-between">
           <span className="text-sm font-medium">Capability Layer</span>
-          <span className="text-xs text-muted-foreground">30 s scoped tokens, since backend start</span>
+          <span className="text-xs text-muted-foreground">
+            {config ? `${config.capability.ttl_seconds} s scoped tokens, ` : ""}since backend start
+          </span>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {(
             [
-              ["Tokens issued", metrics?.capability.tokens_issued],
-              ["Denied at tool", metrics?.capability.denied_at_tool],
-              ["Expired", metrics?.capability.expired],
-              ["Containment catches", metrics?.capability.containment_catches],
+              ["Tokens issued", stats?.capability.tokens_issued],
+              ["Denied at tool", stats?.capability.denied_at_tool],
+              ["Expired", stats?.capability.expired],
+              ["Containment catches", stats?.capability.containment_catches],
             ] as [string, number | undefined][]
           ).map(([label, value]) => (
             <div key={label} className="rounded-xl border bg-surface-2 p-4">

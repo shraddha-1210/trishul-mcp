@@ -139,7 +139,7 @@ def test_simulate_attack1_blocked_at_layer_1_5(client):
     assert 0 < l4["details"]["confidence"] <= 1 and l4["reasoning"]
     # D1: every configured judge voted, and the trace carries each vote
     assert set(l4["details"]["votes"]) == {"A", "B"} and l4["details"]["dropouts"] == []
-    assert l4["details"]["consensus_rule"] == "unanimous"
+    assert l4["details"]["consensus_rule"] == "weighted_majority"  # config/layer4.yaml
     assert all(v["verdict"] in ("BLOCK", "ALLOW") for v in l4["details"]["votes"].values())
     assert body["tool_name"] == "sentry.get_error_logs"
     assert (body["source"], body["forwarded"]) == ("mcp", True)

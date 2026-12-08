@@ -1,0 +1,22 @@
+[package]
+name = "trishul-core"
+version = "0.1.0"
+edition = "2021"
+description = "Trishul Layer 0: the reference monitor between an MCP agent and an MCP server"
+publish = false
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "signal"] }
+axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "json"] }
+bytes = "1"
+http = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-manual-roots", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+blake3 = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4

@@ -35,6 +35,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+import anyio
 import mcp_types as types
 import uvicorn
 from mcp.server.lowlevel import Server
@@ -107,6 +108,25 @@ def remote_key_lookup(url: str, min_refetch_s: float = 1.0) -> KeyLookup:
     last = [0.0]
     lock = threading.Lock()
 
+    def refresh() -> bool:
+        """Fetch the current key into the cache now (startup prefetch and periodic refresh)."""
+        try:
+            body = httpx.get(url, timeout=3.0).raise_for_status().json()
+            key = capability_keys.load_public_pem(body["public_key_pem"])
+        except (httpx.HTTPError, KeyError, ValueError):
+            return False
+        with lock:
+            cache[body["kid"]] = key
+        return True
+
+    def keep_fresh(interval_s: float = 30.0) -> None:
+        # Retry fast until the backend answers once, then refresh slowly (key rotation on restart).
+        while True:
+            ok = refresh()
+            time.sleep(interval_s if ok else 2.0)
+
+    threading.Thread(target=keep_fresh, name="capability-key-refresh", daemon=True).start()
+
     def lookup(kid: str):
         with lock:
             if kid in cache:
@@ -154,7 +174,8 @@ class CapabilityGuard:
             for m in tool_calls:
                 params = m.get("params") if isinstance(m.get("params"), dict) else {}
                 tool = params.get("name") if isinstance(params.get("name"), str) else ""
-                v = self.verifier.verify(token, ACTION_CALL, tool)
+                # In a worker thread: a remote key fetch must never block this server's event loop.
+                v = await anyio.to_thread.run_sync(self.verifier.verify, token, ACTION_CALL, tool)
                 if not v.valid:
                     self.denied.append({
                         "tool": tool, "status": v.status, "reason": v.reason, "detail": v.detail,

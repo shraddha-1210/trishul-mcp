@@ -8,6 +8,7 @@ its own tests below (real Ollama).
 from __future__ import annotations
 
 import dataclasses
+import types
 
 import pytest
 
@@ -31,7 +32,7 @@ def _agg(judge_fn=None, **cfg):
     return L3.Aggregator(dataclasses.replace(CFG, **cfg), semantic.scan, judge_fn)
 
 
-def _judge_window(text):
+def _judge_window(text, session_id="", ambiguous=True):
     return judge(text, "session.window",
                  "Several consecutive tool responses from one agent session, joined in order.")
 
@@ -197,7 +198,7 @@ def test_tampered_buffer_blocks_and_terminates():
 def test_config_loads_and_rejects_bad_files(tmp_path):
     c = L3.load_config()
     assert (c.window_size, c.ttl_seconds, c.max_buffer_bytes_per_session, c.rescan_with_judge) == (
-        8, 300.0, 1_000_000, True)                            # specification defaults
+        8, 300.0, 1_000_000, False)                           # specification defaults: §3.5 rescans 2a + 2b only
     bad = tmp_path / "layer3.yaml"
     bad.write_text("window_size: 1\nttl_seconds: 300\nmax_buffer_bytes_per_session: 10\nrescan_with_judge: true\n",
                    encoding="utf-8")
@@ -252,3 +253,44 @@ def test_benign_session_stays_clean_with_the_real_judge():
         r = agg.check("bj", f"r{i}", text)
         assert r.verdict == "ALLOW", (i, r.reasoning)
     assert agg.session_terminated("bj") is None
+
+
+# ------------------------------------------------------------------ judge rescan cost (2026-12-07)
+
+class _CountingJudge:
+    """Stands in for the judge panel to count how often Layer 3 asks it (a stub: it says nothing
+    about judge quality). Always answers ALLOW."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, text, session_id="", ambiguous=True):
+        self.calls.append((session_id, ambiguous))
+        return types.SimpleNamespace(verdict="ALLOW", reasoning="stub allow", error=None)
+
+
+def test_repeated_identical_responses_do_not_buy_judge_rescans():
+    j = _CountingJudge()
+    agg = _agg(j, rescan_with_judge=True)
+    page = "Search results for 'quarterly report': Q3 summary (PDF); Q3 board deck; Q2 archive."
+    for n in range(6):
+        r = agg.check("flood-session", f"r{n}", page)
+        assert r.verdict == "ALLOW"
+    assert j.calls == []                                   # only repeats after call 1: never judged
+    assert any(s.get("verdict") == "SKIPPED" for s in r.sub_layers)
+
+
+def test_new_content_is_still_judged_and_gets_the_session_id():
+    j = _CountingJudge()
+    agg = _agg(j, rescan_with_judge=True)
+    agg.check("s-new", "r1", "First page of the release notes.")
+    agg.check("s-new", "r2", "Second page: the migration steps.")
+    assert len(j.calls) == 1 and j.calls[0][0] == "s-new"  # negative pair: distinct pages ARE judged
+
+
+def test_judge_rescan_off_by_default_as_specified():
+    j = _CountingJudge()
+    agg = _agg(j, rescan_with_judge=L3.load_config().rescan_with_judge)
+    agg.check("s-off", "r1", "Page one.")
+    agg.check("s-off", "r2", "Page two.")
+    assert j.calls == []

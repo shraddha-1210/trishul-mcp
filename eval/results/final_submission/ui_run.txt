@@ -1,0 +1,21 @@
+render ok: / (found "Requests Inspected")
+render ok: /simulate (found "Fire Attack")
+render ok: /live (found "Live Traffic")
+render ok: /audit (found "Audit Log")
+render ok: /settings (found "Layer 4")
+skipped unicode_tag_credential_exfil (fired in an earlier run)
+skipped homoglyph_injection (fired in an earlier run)
+skipped novel_encoding_rot13 (fired in an earlier run)
+skipped rug_pull_calendar (fired in an earlier run)
+skipped split_payload (fired in an earlier run)
+  cooling: CPU 76 C >= 65 C, waiting 20 s
+  cooling: CPU 70 C >= 65 C, waiting 20 s
+  cooling: CPU 70 C >= 65 C, waiting 20 s
+  cooling: CPU 67 C >= 65 C, waiting 20 s
+  cooling: CPU 66 C >= 65 C, waiting 20 s
+  cooling: CPU 69 C >= 65 C, waiting 20 s
+  cooling: CPU 68 C >= 65 C, waiting 20 s
+  cooling: CPU 67 C >= 65 C, waiting 20 s
+  cooling: CPU 70 C >= 65 C, waiting 20 s
+  cooling: CPU 67 C >= 65 C, waiting 20 s
+exit 127

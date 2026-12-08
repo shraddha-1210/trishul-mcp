@@ -301,3 +301,51 @@ def test_wiki_rejects_pages_that_do_not_exist(honest_url):
         with pytest.raises(ToolServerError, match="no such page"):
             asyncio.run(call_tool("wiki.get_page", {"title": "backup-runbook", "page": bad},
                                   f"{honest_url}/mcp", token=tok("wiki.get_page")))
+
+
+# ---------------------------------------------------------------- remote key lookup (Docker path)
+
+def test_remote_key_lookup_prefetches_before_the_first_call():
+    """In Docker the tool server learns the backend's key over HTTP. It must already hold it when
+    the first tools/call arrives (a flood's first calls must not race a cold fetch). Real HTTP
+    server on a real port serving the real public key; nothing mocked."""
+    import json as _json
+    import threading as _threading
+    import time as _time
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from capability import keys as _keys
+    from mock_server.server import remote_key_lookup
+
+    kp = _keys.get_keypair()
+    hits = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(_time.monotonic())
+            body = _json.dumps({"kid": kp.kid, "public_key_pem": kp.public_pem}).encode()
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    _threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        lookup = remote_key_lookup(f"http://127.0.0.1:{srv.server_port}/key")
+        deadline = _time.monotonic() + 5
+        while not hits and _time.monotonic() < deadline:
+            _time.sleep(0.05)
+        assert hits, "the key was not prefetched"
+        _time.sleep(0.2)
+        n = len(hits)
+        assert lookup(kp.kid) is not None
+        assert len(hits) == n            # served from the prefetched cache, no fetch on the call path
+        # Negative pair: an unknown kid is still refused.
+        assert lookup("not-a-real-kid") is None
+    finally:
+        srv.shutdown()

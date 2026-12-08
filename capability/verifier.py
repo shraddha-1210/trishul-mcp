@@ -58,7 +58,9 @@ class Verifier:
         self._lock = threading.Lock()
 
     def verify(self, token: str | None, action: str, resource: str, *,
-               now: float | None = None) -> Verification:
+               now: float | None = None, consume: bool = True) -> Verification:
+        """consume=False runs every check except recording the nonce, for an enforcement point
+        (the Layer 0 reference monitor) that must not burn a token the tool server will verify."""
         now = time.time() if now is None else now
         if not token:
             return _deny(401, "token_missing", "no capability token presented")
@@ -102,5 +104,6 @@ class Verifier:
                 del self._seen[jti]
             if claims["jti"] in self._seen:
                 return _deny(401, "token_replayed", "this token has already been used", claims)
-            self._seen[claims["jti"]] = claims["exp"]
+            if consume:
+                self._seen[claims["jti"]] = claims["exp"]
         return Verification(True, 200, "ok", claims=claims)

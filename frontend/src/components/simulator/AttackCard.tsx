@@ -61,6 +61,8 @@ export function AttackCard({
         <div className="flex items-center justify-between pt-1">
           <span className="text-[11px] text-muted-foreground">
             Live call to the {toolLabel(attack.tool_name)} MCP tool
+            {attack.mode === "flood" && ` · ${attack.steps} concurrent calls, one session`}
+            {attack.mode === "session" && ` · ${attack.steps} calls in one session`}
           </span>
           <Button size="sm" onClick={onFire} disabled={disabled} data-testid={`fire-${attack.id}`}>
             {firing ? <Loader2 className="animate-spin" /> : <Zap />}

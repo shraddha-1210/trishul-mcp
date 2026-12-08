@@ -1,7 +1,7 @@
 import { motion } from "framer-motion"
 import { CheckCircle2, ShieldX } from "lucide-react"
 
-import { LAYER_NAMES } from "@/lib/attackMeta"
+import { useLayerNames } from "@/stores/system"
 import type { SimulateResponse } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -10,6 +10,7 @@ function ms(value: number) {
 }
 
 export function VerdictBanner({ result }: { result: SimulateResponse }) {
+  const LAYER_NAMES = useLayerNames()
   const blocked = result.final_verdict === "BLOCK"
   const layer = result.blocked_at_layer
   const title = blocked

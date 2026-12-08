@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { ChevronRight, MinusCircle } from "lucide-react"
 import { useState } from "react"
 
-import { LAYER_NAMES } from "@/lib/attackMeta"
+import { useLayerNames } from "@/stores/system"
 import type { LayerResult } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { LAYER_IDS, type RunState } from "@/stores/verdicts"
@@ -286,6 +286,7 @@ function TraceRow({ layer }: { layer: LayerResult }) {
 }
 
 function SkippedRow({ layerId, reason }: { layerId: string; reason?: string }) {
+  const LAYER_NAMES = useLayerNames()
   return (
     <div className="flex items-center gap-3 border-b px-1 py-3 last:border-b-0 opacity-55">
       <MinusCircle className="size-4 shrink-0 text-muted-foreground" />
@@ -299,8 +300,8 @@ function SkippedRow({ layerId, reason }: { layerId: string; reason?: string }) {
   )
 }
 
-export function TracePanel({ run }: { run: RunState }) {
-  const trace = run.result?.trace ?? []
+/** Layer-by-layer rows for one call's trace. skipReasons: from live events, when known. */
+export function TraceList({ trace, skipReasons }: { trace: LayerResult[]; skipReasons?: Record<string, string | undefined> }) {
   const ran = new Set(trace.map((l) => l.layer))
   return (
     <div className="rounded-2xl border px-5 py-2">
@@ -308,8 +309,13 @@ export function TracePanel({ run }: { run: RunState }) {
         const layer = trace.find((l) => l.layer === id)
         if (layer) return <TraceRow key={id} layer={layer} />
         if (ran.size === 0) return null
-        return <SkippedRow key={id} layerId={id} reason={run.layers[id]?.skipReason} />
+        return <SkippedRow key={id} layerId={id} reason={skipReasons?.[id]} />
       })}
     </div>
   )
+}
+
+export function TracePanel({ run }: { run: RunState }) {
+  const skip = Object.fromEntries(Object.entries(run.layers).map(([id, l]) => [id, l.skipReason]))
+  return <TraceList trace={run.result?.trace ?? []} skipReasons={skip} />
 }

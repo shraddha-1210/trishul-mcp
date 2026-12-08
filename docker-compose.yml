@@ -30,6 +30,16 @@ services:
       # Grace for a first-ever model pull on a fresh machine (~5 GB).
       start_period: 1200s
 
+  # One-shot: a fresh CA + worker/core certificates for the Layer 0 mTLS channel on every start.
+  # The CA private key is never written anywhere, so nothing else can be issued under it.
+  certs:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    command: ["python", "tools/make_core_certs.py", "--out", "/certs", "--worker-host", "backend"]
+    volumes:
+      - core-certs:/certs
+
   mock-server:
     build:
       context: .
@@ -59,10 +69,18 @@ services:
       TRISHUL_JUDGE_MODEL: ${TRISHUL_JUDGE_MODEL:-llama3.1:8b}
       TRISHUL_AUDIT_DB: /data/trishul_audit.db
       TRISHUL_SCHEMA_DB: /data/snapshots.db
+      # Layer 0 worker API on :8443, mTLS only (backend/core_api.py); reachable only on the
+      # compose network (not published to the host).
+      TRISHUL_CORE_CERT_DIR: /certs
+      TRISHUL_CORE_URL: http://core:8766
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - trishul-data:/data
+      # MiniLM (Layer 2b), the RapidOCR English model and faster-whisper (Layer 1) download from
+      # Hugging Face on first start; keep them so later starts are offline and fast.
+      - hf-cache:/root/.cache
+      - core-certs:/certs:ro
     ports:
       - "8002:8002"
     healthcheck:
@@ -71,11 +89,31 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-      start_period: 60s
+      # First start downloads the embedding, OCR and speech models and warms both judges.
+      start_period: 600s
     depends_on:
+      certs:
+        condition: service_completed_successfully
       mock-server:
         condition: service_healthy
       judge-gate:
+        condition: service_healthy
+
+  # Layer 0: the Rust reference monitor (core/). A real MCP agent connects to
+  # http://localhost:8766/mcp; every tools/call is prechecked, forwarded to the MCP server,
+  # inspected by the worker API over mTLS, and only then released (or redacted).
+  core:
+    build:
+      context: ./core
+    volumes:
+      - core-certs:/certs:ro
+    ports:
+      - "8766:8766"
+    restart: on-failure
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      backend:
         condition: service_healthy
 
   frontend:
@@ -136,3 +174,5 @@ services:
 volumes:
   ollama:
   trishul-data:
+  hf-cache:
+  core-certs:

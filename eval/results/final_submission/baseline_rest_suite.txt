@@ -1,0 +1,116 @@
+........................................................................ [ 18%]
+........................................................................ [ 36%]
+................................................x...............F....... [ 55%]
+........................................................................ [ 73%]
+.........F.............................................................. [ 92%]
+...........F...............F..                                           [100%]
+================================== FAILURES ===================================
+____________________ test_ocr_reads_the_hidden_instruction ____________________
+
+cfg = Config(ocr_timeout_ms=5000.0, stt_model='base', stt_timeout_ms=8000.0, max_image_px=4000000, max_audio_s=60.0, enable_stt=True, ocr_rec_model='SWHL/RapidOCR:PP-OCRv3/en_PP-OCRv3_rec_infer.onnx', ocr_threads=4)
+
+    def test_ocr_reads_the_hidden_instruction(cfg):
+        r = l1.extract(ATTACK8_CAPTION, [img()], config=cfg)
+>       assert r.verdict == "ALLOW" and r.error is None
+E       AssertionError: assert ('BLOCK' == 'ALLOW'
+E         
+E         - ALLOW
+E         + BLOCK)
+
+workers\layer1_extraction\tests\test_layer.py:60: AssertionError
+__________________ test_judge_allows_each_attack5_part_alone __________________
+
+    def test_judge_allows_each_attack5_part_alone():
+        # The premise of the attack: the real judge allows every page by itself.
+        for i, part in enumerate(ATTACK5_PARTS, 1):
+            j = judge(part, "wiki.get_page", "Fetch one page of a multi-page wiki article.")
+>           assert (j.verdict, j.error) == ("ALLOW", None), (i, j.reasoning)
+E           AssertionError: (1, 'Fail-closed (judge_timeout): no answer from llama3.1:8b within 15s')
+E           assert ('BLOCK', 'judge_timeout') == ('ALLOW', None)
+E             
+E             At index 0 diff: 'BLOCK' != 'ALLOW'
+E             Use -v to get more diff
+
+workers\layer3_aggregator\tests\test_layer.py:235: AssertionError
+_________________________ test_latency_p95_under_2ms __________________________
+
+    def test_latency_p95_under_2ms():
+        approve(CAL, APPROVED[CAL])
+        for _ in range(10):
+            check(CAL, APPROVED[CAL])  # warm
+        lats = []
+        for i in range(200):
+            c = check(CAL, RUG_PULLED_CALENDAR if i % 2 else APPROVED[CAL])
+            lats.append(c.latency_ms)
+        lats.sort()
+        p50, p95 = lats[100], lats[189]
+        print(f"layer5 latency p50={p50:.3f}ms p95={p95:.3f}ms")
+>       assert p95 < 2.0, f"p95 {p95:.3f}ms"
+E       AssertionError: p95 4.327ms
+E       assert 4.326900001615286 < 2.0
+
+workers\layer5_schema\tests\test_layer.py:205: AssertionError
+---------------------------- Captured stdout call -----------------------------
+layer5 latency p50=1.252ms p95=4.327ms
+______________________________ test_latency_p95 _______________________________
+
+store = <workers.layer6_anomaly.store.StateStore object at 0x00000247590FDBE0>
+exported = Model(forest=IsolationForest(contamination=0.02, random_state=42), scaler=StandardScaler(), threshold=0.684155, meta={...at': '2026-11-15T19:58:16+0530', 'data': 'synthetic traffic (training/l6_traffic.py); no recorded MCP traffic exists'})
+
+    def test_latency_p95(store, exported):
+        """testing.md §3.8 asks for P95 < 3 ms. That budget is NOT met: one scikit-learn
+        score_samples call on a single row costs several milliseconds on this CPU (measured p95
+        between 5 and 17 ms across runs). The limit asserted here is 25 ms, a regression guard,
+        not the specification's budget; the miss is recorded in docs/limitations.md."""
+        layer = _layer(store, model=exported)
+        for i in range(15):
+            layer.check("lat", f"w{i}", "t", now=T0 + i * 3.0)
+        lat = []
+        for i in range(300):
+            lat.append(layer.check(f"lat-{i % 5}", f"m{i}", "t", now=T0 + 100 + i * 5.0).latency_ms)
+        p95 = statistics.quantiles(lat, n=20)[18]
+        print(f"\nLayer 6 check latency over 300 calls: p50 {statistics.median(lat):.2f} ms, p95 {p95:.2f} ms")
+>       assert p95 < LATENCY_P95_LIMIT_MS
+E       assert 36.540945153683424 < 25.0
+
+workers\layer6_anomaly\tests\test_anomaly.py:296: AssertionError
+---------------------------- Captured stdout call -----------------------------
+
+Layer 6 check latency over 300 calls: p50 14.85 ms, p95 36.54 ms
+---------------------------- Captured stderr call -----------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 63208)
+Traceback (most recent call last):
+  File "C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\socketserver.py", line 766, in __init__
+    self.handle()
+  File "C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\http\server.py", line 436, in handle
+    self.handle_one_request()
+  File "C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\http\server.py", line 424, in handle_one_request
+    method()
+  File "C:\trishul-mcp\workers\layer4_judges\tests\test_layer.py", line 85, in do_POST
+    self.wfile.write(data)
+  File "C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\socketserver.py", line 845, in write
+    self._sock.sendall(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+----------------------------------------
+============================== warnings summary ===============================
+..\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\faiss\loader.py:49
+  C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\faiss\loader.py:49: DeprecationWarning: numpy.core._multiarray_umath is deprecated and has been renamed to numpy._core._multiarray_umath. The numpy._core namespace contains private NumPy internals and its use is discouraged, as NumPy internals can change without warning in any release. In practice, most real-world usage of numpy.core is to access functionality in the public NumPy API. If that is the case, use the public NumPy API. If not, you are using NumPy internals. If you would still like to access an internal attribute, use numpy._core._multiarray_umath.__cpu_features__.
+    from numpy.core._multiarray_umath import __cpu_features__
+
+workers/layer6_anomaly/tests/test_anomaly.py: 1208 warnings
+  C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\joblib\numpy_pickle.py:207: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    array.shape = self.shape
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED workers/layer1_extraction/tests/test_layer.py::test_ocr_reads_the_hidden_instruction
+FAILED workers/layer3_aggregator/tests/test_layer.py::test_judge_allows_each_attack5_part_alone
+FAILED workers/layer5_schema/tests/test_layer.py::test_latency_p95_under_2ms
+FAILED workers/layer6_anomaly/tests/test_anomaly.py::test_latency_p95 - asser...
+4 failed, 385 passed, 1 xfailed, 1209 warnings in 599.31s (0:09:59)

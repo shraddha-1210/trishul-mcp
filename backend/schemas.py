@@ -64,6 +64,9 @@ class AttackInfo(BaseModel):
 
 class FloodRequest(BaseModel):
     attack_id: str
+    # Optional caller-chosen session, so the caller can match the per-call "verdict" frames
+    # on /ws/live (they carry session_id and step) while the flood is still running.
+    session_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class FloodCall(BaseModel):
@@ -78,8 +81,20 @@ class FloodCall(BaseModel):
     l6_reason: str | None
     calls_in_window: int | None
     anomaly_score: float | None
+    # What stopped this call, read from its trace: l6_rate_cap | l6_anomaly | judge_failclosed
+    # (Layer 4 panel had no vote: every judge timed out or was unreachable) | judge_degraded_lane
+    # (no judge quorum; the degraded lane held an ambiguous response) | judge_budget_exhausted
+    # (the session's judge-escalation budget was spent; no judge asked) | l3_judge_failclosed
+    # (Layer 3's judge rescan failed closed) | other_layer | None (ALLOW).
+    block_mechanism: str | None = None
     total_latency_ms: float
     audit_id: int
+
+
+class FloodError(BaseModel):
+    call: int        # 1-based position in the flood
+    status: int      # HTTP status /api/simulate gave for it (502: tool server error)
+    detail: str
 
 
 class FloodResponse(BaseModel):
@@ -93,10 +108,15 @@ class FloodResponse(BaseModel):
     refused_by_l6: int                 # calls that were never forwarded and never judged
     forwarded: int
     judge_calls: int
-    judge_timeouts: int                # forwarded calls whose judge verdict was a fail-closed timeout
+    judge_timeouts: int                # forwarded calls blocked because the judge panel failed closed
+                                       # (Layer 4 itself, or Layer 3's judge rescan)
+    mechanisms: dict[str, int] = {}    # block_mechanism -> count of calls, plus "allowed"
     wall_ms: float
-    # Full response (trace included) of the first call Layer 6 refused, else of the last call.
-    shown: SimulateResponse
+    # Calls that failed outright (no verdict, no audit row), with the error. calls + errors = calls_sent.
+    errors: list[FloodError] = []
+    # Full response (trace included) of the first call Layer 6 refused, else of the last call
+    # that returned; None only if every call failed.
+    shown: SimulateResponse | None
 
 
 class AuditRow(BaseModel):
@@ -110,6 +130,7 @@ class AuditRow(BaseModel):
     total_latency_ms: float
     reason: str
     seeded: bool
+    chained: bool = False  # row carries an HMAC chain link (False = written before the chain)
 
 
 class AuditPage(BaseModel):
@@ -117,6 +138,53 @@ class AuditPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class AuditDetail(AuditRow):
+    trace: list[dict[str, Any]]
+    prev_hmac: str | None
+    row_hmac: str | None
+
+
+class AuditVerify(BaseModel):
+    ok: bool
+    checked: int
+    legacy_unchained: int
+    first_bad_id: int | None
+    reason: str | None
+    head: str | None
+    key_id: str
+    limits: str
+
+
+class StatsLayer(BaseModel):
+    inspected: int
+    blocks: int
+    catches: int  # verdicts whose final BLOCK was decided at this layer
+    p50_ms: float | None
+    p95_ms: float | None
+
+
+class StatsLatency(BaseModel):
+    p50: float | None
+    p95: float | None
+    p99: float | None
+    mean: float | None
+
+
+class Stats(BaseModel):
+    """Rolling aggregates over real audit rows (seeded demo history excluded)."""
+    window_minutes: float | None
+    since: str | None
+    requests: int
+    blocks: int
+    allows: int
+    attacks: int
+    attacks_allowed: int
+    latency_ms: StatsLatency
+    per_layer: dict[str, StatsLayer]
+    seeded_rows_excluded: int
+    capability: "CapabilityMetrics"
 
 
 class LayerStats(BaseModel):
@@ -140,3 +208,6 @@ class Metrics(BaseModel):
     avg_latency_ms: float
     per_layer_stats: dict[str, LayerStats]
     capability: CapabilityMetrics
+
+
+Stats.model_rebuild()

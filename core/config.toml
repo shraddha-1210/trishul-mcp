@@ -1,0 +1,21 @@
+# Trishul Layer 0 reference monitor (implementation.md §3.0). Read once at start.
+
+# Where agents connect (MCP Streamable HTTP, POST /mcp).
+listen = "0.0.0.0:8766"
+# The real MCP server the agent is protected from.
+upstream_mcp_url = "http://mock-server:8765/mcp"
+# The Python worker API (backend/core_api.py), mTLS only.
+worker_endpoint = "https://backend:8443"
+
+# §3.0 default is 2000 ms. The Layer 4 LLM judges take 8-15 s on this CPU-only laptop, so a 2 s
+# deadline would fail closed on every judged response. 45 s covers the judge panel's 15 s per
+# judge plus Layer 3's rescan; when it is hit the response is BLOCKED (inspect_timeout).
+inspect_deadline_ms = 45000
+precheck_deadline_ms = 5000
+upstream_timeout_ms = 30000
+max_response_bytes = 10000000
+fail_mode = "closed"          # the only mode implemented: any failure blocks
+
+mtls_ca_path = "/certs/ca.pem"
+mtls_cert_path = "/certs/core.pem"
+mtls_key_path = "/certs/core.key"

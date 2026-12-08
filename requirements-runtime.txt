@@ -12,3 +12,17 @@ pyahocorasick==2.3.1
 blake3==1.0.9
 PyJWT==2.14.0  # Capability Layer tokens (EdDSA)
 cryptography==46.0.7  # Ed25519 keys (Capability Layer)
+# Detection layers added after the first demo (versions match the dev machine).
+PyYAML==6.0.3  # config/*.yaml for every layer
+numpy==2.5.2
+faiss-cpu==1.9.0  # Layer 2b index
+sentence-transformers==3.3.1  # Layer 2b embeddings (torch is installed first, CPU-only, in the Dockerfile)
+transformers==4.47.1
+huggingface-hub==0.27.0
+scikit-learn==1.9.0  # Layer 6 IsolationForest
+joblib==1.5.3
+rapidocr-onnxruntime==1.4.4  # Layer 1 OCR
+onnxruntime==1.30.0
+pillow==11.3.0
+faster-whisper==1.2.1  # Layer 1 speech-to-text
+soundfile==0.12.1

@@ -1,0 +1,31 @@
+render ok: / (found "Requests Inspected")
+render ok: /simulate (found "Fire Attack")
+render ok: /live (found "Live Traffic")
+render ok: /audit (found "Audit Log")
+render ok: /settings (found "Layer 4")
+skipped unicode_tag_credential_exfil (fired in an earlier run)
+skipped homoglyph_injection (fired in an earlier run)
+skipped novel_encoding_rot13 (fired in an earlier run)
+skipped rug_pull_calendar (fired in an earlier run)
+  cooling: CPU 71 C >= 65 C, waiting 20 s
+  cooling: CPU 71 C >= 65 C, waiting 20 s
+  cooling: CPU 69 C >= 65 C, waiting 20 s
+  cooling: CPU 65 C >= 65 C, waiting 20 s
+fired split_payload (session): BLOCK in 19.2 s
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 1200000ms exceeded.
+Call log:
+[2m  - waiting for locator('[data-flood-done="true"]') to be visible[22m
+
+    at C:\trishul-mcp\tools\ui_screenshots.mjs:104:52 {
+  log: [
+    `  - waiting for locator('[data-flood-done="true"]') to be visible`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.16.0
+exit 1

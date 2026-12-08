@@ -1,0 +1,41 @@
+....F....................................                                [100%]
+================================== FAILURES ===================================
+________________________ test_audit_filters_and_detail ________________________
+
+client = <starlette.testclient.TestClient object at 0x000002968A6989B0>
+
+    def test_audit_filters_and_detail(client):
+        sim = client.post("/api/simulate", json={"attack_id": "unicode_tag_credential_exfil"}).json()
+        real = client.get("/api/audit?include_seeded=false").json()
+        assert real["total"] == 1 and real["items"][0]["chained"] is True
+        assert client.get("/api/audit?decision=ALLOW&include_seeded=false").json()["total"] == 0
+        assert client.get("/api/audit?decision=MAYBE").status_code == 422
+        by_attack = client.get("/api/audit?attack_id=unicode_tag_credential_exfil").json()
+>       assert by_attack["total"] == 1
+E       assert 4 == 1
+
+backend\tests\test_report_routes.py:50: AssertionError
+----------------------------- Captured log setup ------------------------------
+WARNING  trishul.backend:main.py:74 capability layer: Ed25519 key 5226af7222a2719d, 30s scoped tokens
+WARNING  trishul.backend:main.py:76 audit db C:\Users\Shraddha Jagtap\AppData\Local\Temp\pytest-of-Shraddha Jagtap\pytest-227\test_audit_filters_and_detail0\audit.db: seeded 25 demo-history rows
+WARNING  trishul.backend:main.py:82 schema store C:\Users\Shraddha Jagtap\AppData\Local\Temp\pytest-of-Shraddha Jagtap\pytest-227\test_audit_filters_and_detail0\snapshots.db: approved 10 tool manifests
+WARNING  trishul.backend:main.py:87 layer 2b: 929 attack vectors, block <= 0.75, escalate <= 0.7746 (L2 distance)
+WARNING  trishul.backend:main.py:97 layer 6: IsolationForest loaded, threshold 0.684155, cap 20 calls per 60 s
+WARNING  trishul.backend:main.py:103 mock MCP server reachable at http://127.0.0.1:57720/mcp
+WARNING  trishul.backend:main.py:111 judge panel loaded: A=llama3.1:8b 2.5s, B=qwen2.5:3b 2.4s
+WARNING  trishul.backend:main.py:119 media engines loaded: ocr 0.0s, stt 0.0s
+============================== warnings summary ===============================
+..\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\faiss\loader.py:49
+  C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\faiss\loader.py:49: DeprecationWarning: numpy.core._multiarray_umath is deprecated and has been renamed to numpy._core._multiarray_umath. The numpy._core namespace contains private NumPy internals and its use is discouraged, as NumPy internals can change without warning in any release. In practice, most real-world usage of numpy.core is to access functionality in the public NumPy API. If that is the case, use the public NumPy API. If not, you are using NumPy internals. If you would still like to access an internal attribute, use numpy._core._multiarray_umath.__cpu_features__.
+    from numpy.core._multiarray_umath import __cpu_features__
+
+backend/tests/test_report_routes.py: 4228 warnings
+backend/tests/test_routes.py: 20536 warnings
+  C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\joblib\numpy_pickle.py:207: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    array.shape = self.shape
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED backend/tests/test_report_routes.py::test_audit_filters_and_detail - a...
+1 failed, 40 passed, 24765 warnings in 706.61s (0:11:46)

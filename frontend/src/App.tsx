@@ -1,12 +1,12 @@
 import { Route, Routes } from "react-router-dom"
 
-import { PAGE_TITLES, STUB_ROUTES } from "@/layout/nav"
 import { AppLayout } from "@/layout/AppLayout"
-import { ArchitecturePage } from "@/pages/ArchitecturePage"
-import { ComingSoonPage } from "@/pages/ComingSoonPage"
+import { AuditLogPage } from "@/pages/AuditLogPage"
 import { DashboardPage } from "@/pages/DashboardPage"
+import { LiveTrafficPage } from "@/pages/LiveTrafficPage"
+import { NotFoundPage } from "@/pages/NotFoundPage"
+import { SettingsPage } from "@/pages/SettingsPage"
 import { SimulatorPage } from "@/pages/SimulatorPage"
-import { FileQuestion } from "lucide-react"
 
 export default function App() {
   return (
@@ -14,18 +14,10 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="simulate" element={<SimulatorPage />} />
-        <Route path="architecture" element={<ArchitecturePage />} />
-        {STUB_ROUTES.map(({ path, icon, blurb }) => (
-          <Route
-            key={path}
-            path={path.slice(1)}
-            element={<ComingSoonPage title={PAGE_TITLES[path]} icon={icon} blurb={blurb} />}
-          />
-        ))}
-        <Route
-          path="*"
-          element={<ComingSoonPage title="Page not found" icon={FileQuestion} blurb="This route does not exist." />}
-        />
+        <Route path="live" element={<LiveTrafficPage />} />
+        <Route path="audit" element={<AuditLogPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   )

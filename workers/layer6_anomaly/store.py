@@ -12,6 +12,7 @@ no fsync. Path: TRISHUL_L6_DB, default workers/layer6_anomaly/l6_state.sqlite.
 """
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import threading
@@ -43,7 +44,8 @@ CREATE TABLE IF NOT EXISTS l6_calls (
     judge_ran      INTEGER,
     decision       TEXT,
     l6_verdict     TEXT,
-    l6_score       REAL
+    l6_score       REAL,
+    features       TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_l6_calls_session_ts ON l6_calls(session_id, ts);
 """
@@ -62,6 +64,10 @@ class StateStore:
         self._conn.execute("PRAGMA journal_mode=MEMORY")
         self._conn.execute("PRAGMA synchronous=OFF")
         self._conn.executescript(_SCHEMA)
+        # Stores created before the periodic retrain have no features column: add it.
+        cols = {r[1] for r in self._conn.execute("PRAGMA table_info(l6_calls)")}
+        if "features" not in cols:
+            self._conn.execute("ALTER TABLE l6_calls ADD COLUMN features TEXT")
 
     def close(self) -> None:
         with self._lock:
@@ -96,13 +102,13 @@ class StateStore:
         return window, first_seen
 
     def set_verdict(self, session_id: str, call_id: str, verdict: str, reason: str,
-                    score: float | None) -> None:
+                    score: float | None, feature_row: list[float] | None = None) -> None:
         with self._lock:
             c = self._conn
             c.execute("BEGIN")
             try:
-                c.execute("UPDATE l6_calls SET l6_verdict = ?, l6_score = ? WHERE call_id = ?",
-                          (verdict, score, call_id))
+                c.execute("UPDATE l6_calls SET l6_verdict = ?, l6_score = ?, features = ? WHERE call_id = ?",
+                          (verdict, score, None if feature_row is None else json.dumps(feature_row), call_id))
                 c.execute(
                     "UPDATE l6_sessions SET last_verdict = ?, last_reason = ?, "
                     "blocked_calls = blocked_calls + ?, "
@@ -130,6 +136,19 @@ class StateStore:
             cur = self._conn.execute("SELECT * FROM l6_sessions WHERE session_id = ?", (session_id,))
             row = cur.fetchone()
             return None if row is None else dict(zip([d[0] for d in cur.description], row))
+
+    def normal_rows(self, since_ts: float, max_per_session: int) -> list[tuple[str, list[float]]]:
+        """Feature rows of calls that passed Layer 6 AND whose final decision was ALLOW, newest
+        first, at most max_per_session per session (one session cannot dominate a retrain)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT session_id, features FROM ("
+                "  SELECT session_id, features, ROW_NUMBER() OVER "
+                "    (PARTITION BY session_id ORDER BY ts DESC) AS rn"
+                "  FROM l6_calls WHERE ts >= ? AND l6_verdict = 'ALLOW' AND decision = 'ALLOW'"
+                "    AND features IS NOT NULL"
+                ") WHERE rn <= ? ORDER BY session_id", (since_ts, max_per_session)).fetchall()
+        return [(sid, json.loads(f)) for sid, f in rows]
 
     def prune(self, older_than_ts: float) -> int:
         """Drop calls that can no longer be in any window. Session rows are kept."""

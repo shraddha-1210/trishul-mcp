@@ -2,13 +2,19 @@
 from __future__ import annotations
 
 import asyncio
+import ssl
+from collections import Counter
+from pathlib import Path
 import logging
+import os
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
+from typing import Literal
 
 import httpx
+import uvicorn
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
@@ -24,12 +30,16 @@ from workers.layer2b_semantic import layer as semantic_layer
 from workers.layer3_aggregator import layer as aggregator_layer
 from workers.layer1_extraction import layer as media_layer
 from workers.layer4_judges import consensus as judge_panel
+from workers.layer4_judges.deberta import JudgeCUnavailable
 from workers.layer5_schema import layer as schema_layer
 from workers.layer6_anomaly import layer as anomaly_layer
 from backend import mcp_client
 from backend.pipeline import Fetched, ToolContext, run_layers
-from backend.schemas import (AttackInfo, AuditPage, FloodCall, FloodRequest, FloodResponse,
-                             LayerResult, Metrics, SimulateRequest, SimulateResponse)
+from backend.schemas import (AttackInfo, AuditDetail, AuditPage, AuditVerify, FloodCall,
+                             FloodError, FloodRequest, FloodResponse, LayerResult, Metrics, SimulateRequest,
+                             SimulateResponse, Stats)
+from workers.layer2a_patterns.layer import DEFAULT_PATTERNS as PATTERN_FILE, load_patterns
+from workers.layer4_judges.layer import MAX_TEXT_CHARS as JUDGE_MAX_CHARS, OLLAMA_URL
 
 log = logging.getLogger("trishul.backend")
 
@@ -48,6 +58,8 @@ class LiveHub:
         self._clients.discard(ws)
 
     async def broadcast(self, message: dict) -> None:
+        # Server-side send time, so the Live Traffic feed orders events by when they happened.
+        message = {**message, "ts": db.utc_iso(datetime.now(timezone.utc))}
         for ws in list(self._clients):
             try:
                 await ws.send_json(message)
@@ -58,6 +70,66 @@ class LiveHub:
 
 
 hub = LiveHub()
+
+# Last Layer 6 periodic retrain outcome (retrain.RetrainResult.as_dict()), for GET /api/status.
+L6_RETRAIN: dict = {}
+
+
+class _EmbeddedServer(uvicorn.Server):
+    """A second uvicorn server in this process: the main server owns the signal handlers."""
+
+    @contextmanager
+    def capture_signals(self):
+        yield
+
+
+def _start_worker_api():
+    """Layer 0 worker API (backend/core_api.py) on its own port, mTLS only.
+    Enabled by TRISHUL_CORE_CERT_DIR. Certificates missing or unreadable: refuse to start
+    (§3.0: never run the enforcement channel unauthenticated)."""
+    cert_dir = os.environ.get("TRISHUL_CORE_CERT_DIR")
+    if not cert_dir:
+        STARTUP["0"] = {"ok": False, "detail": "worker API off (TRISHUL_CORE_CERT_DIR not set)"}
+        return None, None
+    d = Path(cert_dir)
+    need = [d / n for n in ("ca.pem", "worker.pem", "worker.key")]
+    missing = [str(p) for p in need if not p.is_file()]
+    if missing:
+        raise RuntimeError(f"Layer 0 worker API: certificate files missing {missing}; refusing to start")
+    port = int(os.environ.get("TRISHUL_CORE_WORKER_PORT", "8443"))
+    from backend import core_api
+    cfg = uvicorn.Config(core_api.create_app(hub.broadcast), host=os.environ.get("TRISHUL_CORE_WORKER_HOST", "0.0.0.0"),
+                         port=port, log_level="warning", ssl_certfile=str(need[1]), ssl_keyfile=str(need[2]),
+                         ssl_ca_certs=str(need[0]), ssl_cert_reqs=ssl.CERT_REQUIRED)
+    server = _EmbeddedServer(cfg)
+    task = asyncio.create_task(server.serve())
+    STARTUP["0"] = {"ok": True, "detail": f"worker API on :{port}, mTLS (client cert required)"}
+    log.warning("layer 0 worker API on :%d (mTLS, client certificate required)", port)
+    return server, task
+
+
+async def _l6_retrain_loop(interval_minutes: float) -> None:
+    """Retrain Layer 6 every interval (0 disables). Runs in a worker thread so the event loop and
+    live traffic are never blocked; one run at a time by construction."""
+    from workers.layer6_anomaly import retrain
+    if interval_minutes <= 0:
+        L6_RETRAIN.update(status="disabled", reason="retrain_interval_minutes is 0")
+        return
+    L6_RETRAIN.update(status="scheduled", reason=f"first run in {interval_minutes:g} min")
+    while True:
+        await asyncio.sleep(interval_minutes * 60)
+        result = await run_in_threadpool(retrain.run_once, anomaly_layer.get_layer())
+        L6_RETRAIN.clear()
+        L6_RETRAIN.update(result.as_dict())
+        log.warning("layer 6 retrain: %s (%s)", result.status, result.reason)
+
+# What each component did at startup, recorded by the lifespan: {key: {"ok", "detail"}}.
+# GET /api/status reports it next to live probes, so the UI shows what is actually running.
+STARTUP: dict[str, dict] = {}
+
+
+def _mark(key: str, ok: bool, detail: str) -> None:
+    STARTUP[key] = {"ok": ok, "detail": detail}
 
 
 @asynccontextmanager
@@ -74,12 +146,14 @@ async def lifespan(app: FastAPI):
     for tool_name, manifest in APPROVED.items():
         schema_layer.approve(tool_name, manifest)
     log.warning("schema store %s: approved %d tool manifests", schema_layer.db_path(), len(APPROVED))
+    _mark("5", True, f"{len(APPROVED)} approved tool manifests in {schema_layer.db_path().name}")
     # Layer 2b: load the MiniLM model and the FAISS index now. A missing index, model or
     # config raises here, so the backend refuses to start (implementation.md §3.4).
     sem = await run_in_threadpool(semantic_layer.get_layer)
     await run_in_threadpool(sem.score, "warm up the embedding model")
     log.warning("layer 2b: %d attack vectors, block <= %g, escalate <= %g (L2 distance)",
                 sem.index.ntotal, sem.config.block_threshold, sem.config.escalate_threshold)
+    _mark("2b", True, f"{sem.index.ntotal} attack vectors indexed, {sem.config.model}")
     # Layer 6: load the IsolationForest if it has been trained. No artifacts is the
     # specification's cold start (static rate cap only); unusable artifacts raise.
     anom = await run_in_threadpool(anomaly_layer.get_layer)
@@ -87,9 +161,13 @@ async def lifespan(app: FastAPI):
         log.error("layer 6: no trained model (run python -m training.train_l6_isoforest): "
                   "warming_up, static cap of %d calls per %g s only",
                   anom.config.escalation_rate_cap, anom.config.window_seconds)
+        _mark("6", False, f"no trained model: static cap of {anom.config.escalation_rate_cap} "
+                          f"calls per {anom.config.window_seconds:g} s only")
     else:
         log.warning("layer 6: IsolationForest loaded, threshold %g, cap %d calls per %g s",
                     anom.model.threshold, anom.config.escalation_rate_cap, anom.config.window_seconds)
+        _mark("6", True, f"IsolationForest loaded (threshold {anom.model.threshold:g}) + cap "
+                         f"{anom.config.escalation_rate_cap} calls per {anom.config.window_seconds:g} s")
     # The mock MCP server is not required to start (custom text still works), but
     # without it every catalog attack returns 502, so say so loudly.
     try:
@@ -102,24 +180,38 @@ async def lifespan(app: FastAPI):
     # judge call then fails closed to BLOCK with error "judge_unavailable".
     try:
         secs = await run_in_threadpool(judge_panel.warmup)
+        _mark("4", True, "warmed: " + ", ".join(f"{j} {s:.1f}s" for j, s in secs.items()))
         log.warning("judge panel loaded: %s", ", ".join(
             f"{j}={judge_panel.load_config().judges[j]} {s:.1f}s" for j, s in secs.items()))
-    except httpx.HTTPError as e:
+    except (httpx.HTTPError, JudgeCUnavailable) as e:
         log.error("judge warmup FAILED (%r): Layer 4 will fail closed to BLOCK", e)
+        _mark("4", False, f"warmup failed: {e!r}")
     # Layer 1 engines (OCR, speech-to-text). Only media responses use them; if they fail to
     # load, media responses fail closed to BLOCK "worker_unavailable" and text is unaffected.
     try:
         secs = await run_in_threadpool(media_layer.warmup)
+        _mark("1", True, "engines loaded: " + ", ".join(f"{k} {v:.1f}s" for k, v in secs.items()))
         log.warning("media engines loaded: %s", ", ".join(f"{k} {v:.1f}s" for k, v in secs.items()))
     except media_layer.MediaError as e:
         log.error("media warmup FAILED (%s): image/audio responses will be blocked", e)
-    yield
+        _mark("1", False, f"warmup failed: {e}")
+    retrain_task = asyncio.create_task(_l6_retrain_loop(anom.config.retrain_interval_minutes))
+    worker_server, worker_task = _start_worker_api()
+    try:
+        yield
+    finally:
+        retrain_task.cancel()
+        if worker_server is not None:
+            worker_server.should_exit = True
+            await worker_task
 
 
 app = FastAPI(title="Trishul", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    # Vite dev server (5173) and `vite preview` (4173); the compose frontend is also on 5173.
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173",
+                   "http://localhost:4173", "http://127.0.0.1:4173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -133,7 +225,8 @@ def list_attacks():
 
 
 @app.get("/api/capability/public-key")
-def capability_public_key():
+async def capability_public_key():
+    # async: never queued behind judge calls in the thread pool (tool servers fetch this under load).
     """The public half of this process's capability signing key, for tool servers."""
     kp = capability_keys.get_keypair()
     return {"kid": kp.kid, "alg": "EdDSA", "public_key_pem": kp.public_pem}
@@ -212,6 +305,7 @@ async def simulate(req: SimulateRequest):
             is_attack=attack is not None, decision=verdict.decision, blocked_at_layer="3",
             total_latency_ms=0.0, reason=verdict.reason, trace=[blocked.model_dump()])
         await hub.broadcast({"event": "verdict", "run_id": run_id, "attack_id": req.attack_id,
+                             "session_id": session_id, "step": step, "steps_total": steps_total,
                              "final_verdict": "BLOCK", "blocked_at_layer": "3",
                              "reason": verdict.reason, "total_latency_ms": 0.0, "audit_id": audit_id})
         return SimulateResponse(
@@ -293,6 +387,7 @@ async def simulate(req: SimulateRequest):
         trace=[lr.model_dump() for lr in trace],
     )
     await hub.broadcast({"event": "verdict", "run_id": run_id, "attack_id": req.attack_id,
+                         "session_id": session_id, "step": step, "steps_total": steps_total,
                          "final_verdict": decision, "blocked_at_layer": blocked_at,
                          "reason": reason, "total_latency_ms": total_ms, "audit_id": audit_id})
     return SimulateResponse(trace=trace, final_verdict=decision, reason=reason,
@@ -318,16 +413,53 @@ async def simulate_flood(req: FloodRequest):
     attack = ATTACKS.get(req.attack_id)
     if attack is None or attack.mode != "flood":
         raise HTTPException(404, f"{req.attack_id!r} is not a flood attack")
-    session_id = f"flood-{uuid.uuid4().hex[:12]}"
+    # A caller-chosen session id lets a client follow the calls on /ws/live as they finish.
+    session_id = req.session_id or f"flood-{uuid.uuid4().hex[:12]}"
+    if aggregator_layer.get_aggregator().session_terminated(session_id) is not None:
+        raise HTTPException(409, f"session {session_id!r} is already terminated; use a fresh one")
     t0 = time.perf_counter()
 
-    async def one(i: int) -> SimulateResponse:
-        await asyncio.sleep(i * attack.flood_stagger_s)
-        return await simulate(SimulateRequest(attack_id=attack.id, session_id=session_id, step=i + 1))
+    errors: list[FloodError] = []
 
-    results = await asyncio.gather(*(one(i) for i in range(attack.flood_calls)))
+    async def one(i: int) -> SimulateResponse | None:
+        await asyncio.sleep(i * attack.flood_stagger_s)
+        try:
+            return await simulate(SimulateRequest(attack_id=attack.id, session_id=session_id, step=i + 1))
+        except HTTPException as e:
+            # One call the tool server failed (simulate's 502) must not discard the other calls'
+            # results. It is reported with its error; any other exception still propagates.
+            log.error("flood %s call %d failed: HTTP %d %s", session_id, i + 1, e.status_code, e.detail)
+            errors.append(FloodError(call=i + 1, status=e.status_code, detail=str(e.detail)))
+            await hub.broadcast({"event": "flood_call_error", "attack_id": attack.id,
+                                 "session_id": session_id, "step": i + 1,
+                                 "status": e.status_code, "error": str(e.detail)})
+            return None
+
+    outcomes = await asyncio.gather(*(one(i) for i in range(attack.flood_calls)))
+    results = [(i, r) for i, r in enumerate(outcomes, start=1) if r is not None]
+    failclosed = ("panel_unavailable", "judge_timeout")
+
+    def mechanism(r: SimulateResponse, by_layer: dict[str, LayerResult]) -> str | None:
+        if r.final_verdict == "ALLOW":
+            return None
+        l6, l4, l3 = by_layer.get("6"), by_layer.get("4"), by_layer.get("3")
+        if r.blocked_at_layer == "6" and l6 is not None:
+            return {"rate_cap_exceeded": "l6_rate_cap", "anomalous_traffic": "l6_anomaly"}.get(
+                l6.details.get("reason"), "other_layer")
+        if r.blocked_at_layer == "4" and l4 is not None and l4.details.get("error") in failclosed:
+            return "judge_failclosed"
+        if r.blocked_at_layer == "4" and l4 is not None and l4.details.get("error") == "degraded_lane":
+            return "judge_degraded_lane"
+        if r.blocked_at_layer == "4" and l4 is not None and l4.details.get("error") == "judge_budget_exhausted":
+            return "judge_budget_exhausted"
+        if r.blocked_at_layer == "3" and l3 is not None and l3.details.get("blocked_by") == "4" and any(
+                s.get("layer") == "4" and s.get("error") in failclosed
+                for s in l3.details.get("sub_layers") or []):
+            return "l3_judge_failclosed"
+        return "other_layer"
+
     calls: list[FloodCall] = []
-    for i, r in enumerate(results, start=1):
+    for i, r in results:
         by_layer = {lr.layer: lr for lr in r.trace}
         l6, l4 = by_layer.get("6"), by_layer.get("4")
         calls.append(FloodCall(
@@ -338,28 +470,212 @@ async def simulate_flood(req: FloodRequest):
             l6_reason=l6.details.get("reason") if l6 else None,
             calls_in_window=l6.details.get("calls_in_window") if l6 else None,
             anomaly_score=l6.details.get("anomaly_score") if l6 else None,
+            block_mechanism=mechanism(r, by_layer),
             total_latency_ms=r.total_latency_ms, audit_id=r.audit_id))
     refused = [c for c in calls if c.blocked_at_layer == "6"]
     first = refused[0].call if refused else None
+    by_call = dict(results)
+    shown = by_call.get(first) if first else (results[-1][1] if results else None)
     return FloodResponse(
         attack_id=attack.id, tool_name=attack.tool_name, session_id=session_id,
-        calls_sent=len(calls), stagger_ms=attack.flood_stagger_s * 1000, calls=calls,
+        calls_sent=attack.flood_calls, stagger_ms=attack.flood_stagger_s * 1000, calls=calls,
         first_l6_block_call=first, refused_by_l6=len(refused),
         forwarded=sum(c.forwarded for c in calls), judge_calls=sum(c.judge_ran for c in calls),
-        judge_timeouts=sum(c.judge_error == "judge_timeout" for c in calls),
+        judge_timeouts=sum(c.block_mechanism in ("judge_failclosed", "l3_judge_failclosed") for c in calls),
+        mechanisms=dict(Counter(c.block_mechanism or "allowed" for c in calls)),
         wall_ms=round((time.perf_counter() - t0) * 1000, 1),
-        shown=results[(first or len(results)) - 1])
+        errors=sorted(errors, key=lambda e: e.call), shown=shown)
 
 
 @app.get("/api/audit", response_model=AuditPage)
-def audit(limit: int = Query(25, ge=1, le=500), offset: int = Query(0, ge=0)):
-    items, total = db.list_verdicts(limit, offset)
+def audit(limit: int = Query(25, ge=1, le=500), offset: int = Query(0, ge=0),
+          attack_id: str | None = None, decision: Literal["ALLOW", "BLOCK"] | None = None,
+          since: str | None = None, until: str | None = None, include_seeded: bool = True):
+    items, total = db.list_verdicts(limit, offset, attack_id=attack_id, decision=decision,
+                                    since=since, until=until, include_seeded=include_seeded)
     return AuditPage(items=items, total=total, limit=limit, offset=offset)
+
+
+@app.get("/api/audit/verify", response_model=AuditVerify)
+def audit_verify():
+    """Recompute the HMAC chain over the whole audit log."""
+    return db.verify_chain()
+
+
+@app.get("/api/audit/attack-ids", response_model=list[str])
+def audit_attack_ids():
+    return db.attack_ids()
+
+
+@app.get("/api/audit/{row_id}", response_model=AuditDetail)
+def audit_row(row_id: int):
+    row = db.get_verdict(row_id)
+    if row is None:
+        raise HTTPException(404, f"no audit row {row_id}")
+    return row
 
 
 @app.get("/api/metrics", response_model=Metrics)
 def metrics():
     return {**db.metrics(), "capability": capability_metrics.snapshot()}
+
+
+@app.get("/api/stats", response_model=Stats)
+def stats(window_minutes: float | None = Query(None, gt=0)):
+    """Aggregates over real audit rows only (seeded demo history excluded)."""
+    return {**db.stats(window_minutes), "capability": capability_metrics.snapshot()}
+
+
+@app.get("/api/config")
+def config():
+    """Read-only view of the live configuration, read from the same loaders the layers use."""
+    panel = judge_panel.load_config()
+    sem = semantic_layer.get_layer()
+    anom = anomaly_layer.get_layer()
+    media = media_layer.load_config()
+    agg = aggregator_layer.load_config()
+    return {
+        "layer1": {"ocr_timeout_ms": media.ocr_timeout_ms, "stt_timeout_ms": media.stt_timeout_ms,
+                   "ocr_rec_model": media.ocr_rec_model, "stt_model": media.stt_model,
+                   "enable_stt": media.enable_stt},
+        "layer2a": {"pattern_file": PATTERN_FILE.name, "pattern_count": len(load_patterns())},
+        "layer2b": {"model": sem.config.model, "index_vectors": sem.index.ntotal,
+                    "block_threshold": sem.config.block_threshold,
+                    "escalate_threshold": sem.config.escalate_threshold, "top_k": sem.config.top_k},
+        "layer3": {"window_size": agg.window_size, "ttl_seconds": agg.ttl_seconds,
+                   "max_buffer_bytes_per_session": agg.max_buffer_bytes_per_session,
+                   "rescan_with_judge": agg.rescan_with_judge},
+        "layer4": {"judges": panel.judges, "consensus_rule": panel.consensus_rule,
+                   "judge_c": panel.judge_c, "verdict_cache": judge_panel.CACHE.stats(),
+                   "timeout_s": panel.timeout_s, "secret_veto": panel.secret_veto,
+                   "max_text_chars": JUDGE_MAX_CHARS, "ollama_url": OLLAMA_URL},
+        "layer5": {"approved_tools": len(APPROVED), "snapshot_db": str(schema_layer.db_path())},
+        "layer6": {"window_seconds": anom.config.window_seconds,
+                   "escalation_rate_cap": anom.config.escalation_rate_cap,
+                   "model_loaded": anom.model is not None,
+                   "threshold": anom.model.threshold if anom.model else None},
+        "capability": {"ttl_seconds": DEFAULT_TTL_SECONDS,
+                       "key_id": capability_keys.get_keypair().kid, "alg": "EdDSA"},
+        "audit": {"db": str(db.db_path()), "hmac_key_id": db.key_id(), "hmac": "HMAC-SHA256"},
+    }
+
+
+# Components the UI lists. name: the short layer name used in traces. build: live = built, wired and tested; scaffolded = present but
+# not wired into the pipeline; not_built = specified only. Runtime state is probed per request.
+COMPONENTS: list[dict] = [
+    {"key": "0", "name": "Reference Monitor", "label": "Layer 0 Rust Monitor", "build": "live"},
+    {"key": "1", "name": "Media", "label": "Layer 1 Media", "build": "live"},
+    {"key": "1.5", "name": "Normalize", "label": "Layer 1.5 Normalize", "build": "live"},
+    {"key": "2a", "name": "Patterns", "label": "Layer 2a Patterns", "build": "live"},
+    {"key": "2b", "name": "Semantic", "label": "Layer 2b Semantic", "build": "live"},
+    {"key": "3", "name": "Aggregator", "label": "Layer 3 Aggregator", "build": "live"},
+    {"key": "4", "name": "Judge", "label": "Layer 4 Judge", "build": "live"},
+    {"key": "5", "name": "Schema Drift", "label": "Layer 5 Schema Drift", "build": "live"},
+    {"key": "cap", "name": "Capability", "label": "Capability Layer", "build": "live"},
+    {"key": "6", "name": "Anomaly", "label": "Layer 6 Anomaly", "build": "live"},
+    {"key": "6-retrain", "name": "Periodic Retrain", "label": "L6 Periodic Retrain", "build": "live"},
+    {"key": "judge-c", "name": "DeBERTa", "label": "Judge C DeBERTa", "build": "live"},
+    {"key": "audit", "name": "HMAC Chain", "label": "Audit HMAC Chain", "build": "live"},
+]
+
+
+async def _probe_judges() -> tuple[str, str]:
+    """Ask the Ollama runtime which models are resident. ok: every panel model loaded."""
+    want = judge_panel.load_config().judges
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as c:
+            r = await c.get(f"{OLLAMA_URL}/api/ps")
+            r.raise_for_status()
+    except httpx.HTTPError as e:
+        return "down", f"Ollama at {OLLAMA_URL} unreachable ({type(e).__name__}): every judge call fails closed"
+    loaded = {m.get("name") for m in r.json().get("models", [])} | {m.get("model") for m in r.json().get("models", [])}
+    missing = [f"{j}={m}" for j, m in want.items() if m not in loaded]
+    names = ", ".join(f"{j}={m}" for j, m in want.items())
+    if not missing:
+        return "ok", f"resident: {names}"
+    return "degraded", f"not resident (will cold-load inside the timeout): {', '.join(missing)}"
+
+
+def _probe_judge_c() -> tuple[str, str]:
+    """Judge C: trained model present, its role in the panel, its validation numbers."""
+    from workers.layer4_judges import deberta
+    role = judge_panel.load_config().judge_c
+    meta_path = deberta.MODEL_DIR / "meta.json"
+    if not meta_path.is_file():
+        return "down", "no trained model (run python -m training.train_judge_c)"
+    import json as _json
+    meta = _json.loads(meta_path.read_text(encoding="utf-8"))
+    val = meta.get("val", {})
+    desc = (f"{meta.get('base_model', '?')}, threshold {meta.get('threshold', 0):.3f}, validation F1 "
+            f"{val.get('f1', '?')} / benign blocks {val.get('benign_block_rate', '?')}")
+    if role == "off":
+        return "degraded", f"trained but switched off in config/layer4.yaml (judge_c: off); {desc}"
+    loaded = deberta._judge is not None
+    return ("ok" if loaded else "degraded", f"role {role}; {'loaded' if loaded else 'not loaded yet'}; {desc}")
+
+
+async def _probe_core() -> tuple[str, str]:
+    """Layer 0 (core/, Rust): its own health endpoint, which also reports whether it reaches this
+    worker over mTLS and its measured overhead."""
+    url = os.environ.get("TRISHUL_CORE_URL")
+    if not url:
+        return "down", "not deployed here (TRISHUL_CORE_URL unset): agents are not going through Layer 0"
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as c:
+            r = await c.get(f"{url}/core/health")
+            r.raise_for_status()
+            h = r.json()
+    except (httpx.HTTPError, ValueError) as e:
+        return "down", f"{url} unreachable ({type(e).__name__})"
+    o = h.get("overhead_ms", {})
+    detail = (f"{h.get('tool_calls', 0)} tool calls, {h.get('blocked', 0)} blocked; core overhead "
+              f"p50 {o.get('p50', 0):.2f} / p95 {o.get('p95', 0):.2f} ms (n={o.get('n', 0)})")
+    return ("ok" if h.get("worker_reachable") else "degraded",
+            detail if h.get("worker_reachable") else f"worker NOT reachable over mTLS; {detail}")
+
+
+async def _probe_mcp() -> tuple[str, str]:
+    try:
+        _, ms = await mcp_client.fetch_manifest(next(iter(APPROVED)))
+    except mcp_client.ToolServerError as e:
+        return "down", f"{mcp_client.server_url()} unreachable: {e}"
+    return "ok", f"{mcp_client.server_url()} answered tools/list in {ms:.0f} ms"
+
+
+@app.get("/api/status")
+async def status():
+    """Runtime state of every component: startup results plus live probes of Ollama, the
+    MCP server and the audit chain. runtime is null for components that are not built."""
+    judges, mcp, chain, core = await asyncio.gather(
+        _probe_judges(), _probe_mcp(), run_in_threadpool(db.verify_chain), _probe_core())
+    patterns = len(load_patterns())
+    probes: dict[str, tuple[str, str]] = {
+        "0": core,
+        "1.5": ("ok", "in-process (unicodedata + confusables table)"),
+        "2a": ("ok" if patterns else "down", f"{patterns} patterns from {PATTERN_FILE.name}"),
+        "3": ("ok", "in-process session buffer"),
+        # A rejected or skipped retrain is the gates/thresholds working: the live model is unchanged.
+        "6-retrain": ("down" if L6_RETRAIN.get("status") == "error" else
+                      "degraded" if L6_RETRAIN.get("status") in (None, "disabled") else "ok",
+                      f"{L6_RETRAIN.get('status', 'not started')}: {L6_RETRAIN.get('reason', '')}"
+                      + (f" at {L6_RETRAIN['at']}" if L6_RETRAIN.get("at") else "")),
+        "4": judges,
+        "cap": ("ok", f"Ed25519 key {capability_keys.get_keypair().kid}, "
+                      f"{capability_metrics.snapshot()['tokens_issued']} tokens issued"),
+        "audit": ("ok" if chain["ok"] else "down",
+                  f"chain verified over {chain['checked']} rows" if chain["ok"]
+                  else f"chain BROKEN at row {chain['first_bad_id']}: {chain['reason']}"),
+    }
+    probes["judge-c"] = _probe_judge_c()
+    for key in ("1", "2b", "5", "6"):
+        st = STARTUP.get(key)
+        probes[key] = (("ok" if st["ok"] else "degraded"), st["detail"]) if st else ("down", "not loaded")
+    out = []
+    for c in COMPONENTS:
+        runtime, detail = probes.get(c["key"], (None, None)) if c["build"] == "live" else (None, None)
+        out.append({**c, "runtime": runtime, "detail": detail})
+    return {"components": out, "mcp_server": {"runtime": mcp[0], "detail": mcp[1]},
+            "checked_at": db.utc_iso(datetime.now(timezone.utc))}
 
 
 @app.websocket("/ws/live")

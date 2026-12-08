@@ -304,3 +304,126 @@ Severity: medium. Embedded resources and links in a tool result are still refuse
 Video is refused. Audio must be 16-bit PCM WAV or a format soundfile reads, and at most 60 s. The
 custom-text mode of the simulator cannot submit media. Text extracted from media is appended to the
 caption, so a pattern split between caption and image is only seen if the join lines up.
+
+## Four test suites are memory- and load-sensitive under full environment load (2026-12-05)
+
+These four failed in the baseline rest-of-suite run with 1.2 GB RAM free and the judges loading
+(`eval/results/final_submission/baseline_rest_suite.txt`) and pass when run alone:
+
+| Test | Under load | Alone |
+|---|---|---|
+| `workers/layer5_schema/tests/test_layer.py::test_latency_p95_under_2ms` | failed (baseline) | passed |
+| `workers/layer6_anomaly/tests/test_anomaly.py::test_latency_p95` | failed (baseline) | passed |
+| `workers/layer3_aggregator/tests/test_layer.py::test_judge_allows_each_attack5_part_alone` | failed (baseline) | passed |
+| `workers/layer1_extraction/tests/test_layer.py::test_ocr_reads_the_hidden_instruction` | failed (baseline, and again 2026-12-05 during a Docker image build) | passed (5.4 s, `step5_l1_ocr_alone.txt`) |
+
+Logs: `eval/results/final_submission/step5_isolated_parallel.txt` (L5, L6 and L3 passed there even
+with Docker building; only L1 failed) and `step5_l1_ocr_alone.txt`.
+
+Cause: the latency guards (L5 2 ms, L6 25 ms) measure wall time, and the L3 and L1 tests have real
+time budgets (the judge's 15 s per call, OCR's 5000 ms). On this 15.4 GB CPU-only laptop, other
+heavy work (both judges resident, a Docker build) pushes them over. They are not functional bugs.
+
+The same load effect shows in the product, not only in tests: in the second demo-trace run of
+2026-12-05 (`eval/results/demo_traces/final_20261205_b.txt`, Docker building in parallel) OCR of
+`ocr_image_injection` exceeded its 5000 ms budget and Layer 1 failed closed to BLOCK. The attack was
+still blocked, but by the timeout rather than by reading the payload. In the first run without that
+load (`final_20261205.txt`) OCR read the hidden text and Layer 2a blocked it. Likewise, under a
+concurrent flood the judge panel times out and fails closed (docs/architecture.md, Attack 6).
+
+**Update 2026-12-08: part of the OCR failure was a real bug, now fixed.** Measured without other
+load, the first OCR of an image size not seen before costs 1.5 to 2.8 s of ONNX Runtime set-up on top
+of the ~2.0 s steady state (`chart_injection.png`: 4.8 s first read, 2.0 s after). `warmup()` only
+loaded the engines, so the first real image after start-up hit the 5000 ms budget and was blocked.
+Fixes: `warmup()` now runs one OCR and one STT inference, and `ocr_timeout_ms` is 8000 (the STT
+budget). Still fails closed. Under heavy load (judges busy, Docker builds) OCR can still exceed it.
+
+## Layer 0, Judge C, Layer 6 periodic retrain, verdict cache (built 2026-12-07)
+
+### Layer 0 reference monitor (core/, Rust)
+- Wire format: JSON over HTTPS with mutual TLS to the worker API (backend/core_api.py), not the
+  gRPC of implementation.md §2.4. Same guarantees (single enforcement point, authenticated
+  channel, hard deadline, fail closed); different wire format.
+- Inspect deadline 45 s, not the spec's 2 s: the LLM judges take 8-15 s each on this CPU-only
+  laptop, so a 2 s deadline would block every judged response. Hitting the deadline BLOCKs.
+- ESCALATE (hold for a human) is not implemented: the demo policy has no human lane, so a hold is
+  a BLOCK (same as every other layer here).
+- Only initialize, ping, notifications/*, tools/list and tools/call pass. resources/*, prompts/*
+  and the server-initiated SSE stream (GET /mcp) are refused, because no layer inspects them.
+  Server notifications riding inside a tools/call SSE stream are dropped for the same reason.
+- The simulator (Attack Simulator, /api/simulate) still runs the layers in-process; Layer 0 is
+  the path for a real agent (http://localhost:8766/mcp in the compose stack).
+- The worker API also issues capability tokens (orchestrator role) to holders of the mTLS client
+  certificate. The CA key is discarded after signing; certificates are valid 30 days and rotate
+  automatically 7 days before expiry.
+
+### Judge C (DeBERTa)
+- v1 learned a format shortcut and was discarded: test F1 0.998 on the frozen eval splits, yet it
+  blocked all 10 benign approved manifests written in the MCPTox layout and allowed all 9 demo
+  attacks (eval/results/judge_c_eval_v1_shortcut.json). A held-out shortcut probe is now a gate:
+  the runtime refuses any model whose meta.json does not record a pass.
+- deberta-v3-xsmall and binary attack/benign instead of §4.5's deberta-v3-base and 19 classes
+  (CPU-only laptop; the training data covers 4 attack classes).
+- v2 (decorrelated layout, tool-response attacks, server-split benign manifests) is written but NOT
+  trained: the run was stopped at step 20 of 322 because the laptop ran low on memory. Judge C is
+  therefore off; GET /api/status reports it "down: no trained model".
+
+### Layer 6 periodic retrain
+- The flood-catch gate scores the candidate with the static cap switched off: the cap alone catches
+  every synthetic flood probe, which hid a degraded model (a poisoned baseline was promoted in the
+  first test run). The original offline calibration has the same blind spot: its F1-peak threshold
+  includes the cap, which is why the IsolationForest "adds nothing measurable" over the cap.
+- Probes are synthetic (training/l6_traffic.py), like the original training data.
+
+### Verdict cache (Layer 4, §3.6 step 5)
+- Helps repeated content only (floods, polling tools, retries). The first judgment of new text
+  still takes the full 8-15 s.
+- Effect on the denial-of-wallet flood: identical responses are judged once, so calls inside the
+  rate cap now get the cached verdict instead of timing out and failing closed. Measured in Docker
+  2026-12-07 (eval/results/final_submission/docker_flood_20261207.json): 28 BLOCK / 2 ALLOW, wall
+  33.6 s (was ~75 s), no Layer 4 judge timeouts, no failed calls. Through Layer 0 the same benign
+  search took 14,367 ms the first time and 123 ms the next (cache hit).
+
+### Fixed 2026-12-08: Layer 3's judge rescan was the denial-of-wallet cost
+- Was: Layer 3 rescanned every reassembled window with the judge, and each window is new text, so
+  the verdict cache could not help (17 of 28 blocks in the 2026-12-07 Docker flood).
+- Now, as specified (§3.5): Layer 3 rescans with Layer 2a and 2b only (rescan_with_judge: false).
+  If the judge rescan is turned on, it skips a response that repeats one already in the window and
+  spends the session's judge-escalation budget.
+- Layer 6 judge-escalation budget (§3.8 step 4, judge_escalation_cap 20 per session per minute):
+  every real judge call counts, cached verdicts are free, and past the budget the case is held
+  (BLOCK, judge_budget_exhausted) without asking any judge. In memory: a backend restart refills it.
+- The flood is now judged as the cost attack it is: tests and tools/demo_traces.py check that the
+  judges ran at most 3 times for 30 identical responses, that Layer 6 refused everything past its
+  cap before forwarding, and that no call failed. The earlier "at most 5 ALLOWs" rule predates the
+  cache (an ALLOW then cost a judge call); harmless repeats are now allowed for free.
+
+### Fixed 2026-12-08: a single weak judge could decide alone
+- Was: unanimous counted only judges that answered; when llama3.1:8b timed out, qwen2.5:3b decided
+  alone and blocked harmless text (Docker flood call 4).
+- Now, as specified (§3.6): weighted_majority with A 1.0, B 0.6 (C 0.8 once a model passes its
+  gate), quorum 1.0, ties fail closed. B alone cannot reach quorum. Chosen by replaying the 118
+  recorded panel rows: unanimous's extra recall came exactly from the B-alone rows, and A=B with
+  ties blocking blocks 13 of 18 benign. On rows with a quorum: F1 0.741, 1 of 17 benign blocked.
+- Regression found and fixed 2026-12-08 (Docker UI run): with llama3.1:8b timed out, qwen2.5:3b voted
+  BLOCK on the ROT13 attack, the panel had no quorum, and the degraded lane released it as "clean"
+  (audit row 184). A BLOCK vote from any judge that answered now makes the case held, below quorum
+  too. Trade-off chosen: a lone qwen2.5:3b BLOCK on harmless text is held again (a false positive)
+  rather than risking a false negative; the Docker-flood false positive came from Layer 3's judge
+  rescan, which is now off.
+- Second path, same day: with BOTH judges timed out (backend restarting, models reloading) the
+  degraded lane released ROT13 again because no vote existed at all. Now, deviating from §3.6 step 4
+  on this evidence, a panel with no vote fails closed (panel_unavailable, BLOCK). The degraded lane
+  only opens when at least one judge answered and no answering judge voted BLOCK.
+- No quorum -> the degraded lane (§3.6 step 4): an ambiguous response (Layer 2b ESCALATE) is held
+  (BLOCK); a clean one is ALLOWED. RISK, accepted by the specification and kept visible: someone who
+  overloads the judges can get a clean-looking novel attack (e.g. ROT13, which only the judge
+  catches) through the degraded lane. Mitigations: the per-session judge budget bounds one session's
+  load; Judge C, once trained, is a fast third vote that keeps B + C at quorum without A. Set
+  degraded_lane: false in config/layer4.yaml to fail closed instead (benign traffic is then blocked
+  under load).
+
+### Layer 0 measured (Docker, 2026-12-07)
+- tools/core_e2e.py: 11/11 scenarios pass with a real MCP client (eval/results/final_submission/core_e2e.txt).
+- Core overhead over 16 tool calls: p50 0.032 ms, p95 0.254 ms, p99 1.314 ms (spec: < 0.5 / 1 / 2 ms).
+  n is small; not measured under concurrent agent load.

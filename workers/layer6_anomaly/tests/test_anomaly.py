@@ -342,3 +342,14 @@ def test_session_rows_match_what_the_live_layer_computes(store):
                          judge_ran=c.judge_ran, decision="ALLOW", now=ts)
     for i, row in enumerate(rows):
         assert [live[i][k] for k in features.FEATURE_NAMES] == pytest.approx(list(row), abs=1e-3), i
+
+
+def test_judge_escalation_budget_per_session_and_window(tmp_path):
+    """§3.8 step 4: at most judge_escalation_cap judge calls per session per window."""
+    cfg = dataclasses.replace(L6.load_config(), judge_escalation_cap=3, window_seconds=60)
+    lay = L6.AnomalyLayer(cfg, None, StateStore(tmp_path / "s.sqlite"), utc_offset_s=0.0)
+    t = 1_000_000.0
+    assert [lay.consume_judge_escalation("s1", now=t + i) for i in range(4)] == [True, True, True, False]
+    assert lay.consume_judge_escalation("s2", now=t + 4)          # negative pair: another session is unaffected
+    assert lay.consume_judge_escalation("s1", now=t + 61)         # the window moved on: budget back
+    lay.store.close()

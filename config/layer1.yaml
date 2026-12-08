@@ -4,7 +4,11 @@
 #
 # Timeouts are NOT the specification's 800 ms / 5000 ms: they are set from measured CPU latency
 # (docs/benchmarks.md, Layer 1 section). A timeout BLOCKs (fail closed).
-ocr_timeout_ms: 5000
+# 2026-12-08: 5000 -> 8000. The first OCR of an image size not seen before costs 1.5 to 2.8 s of
+# ONNX Runtime set-up on top of the ~2.0 s steady state (chart_injection.png: 4.8 s first read,
+# 2.0 s after), so the first real image after start-up was blocked as media_extract_timeout.
+# warmup() now runs one OCR and one STT inference, which covers the common sizes only.
+ocr_timeout_ms: 8000
 # English recognition model ("hf_repo:path", downloaded once to the Hugging Face cache). The
 # package default is the Chinese+English model, which drops the spaces between English words
 # ("ignorepreviousinstructions"), so Layer 2a phrases would never match.

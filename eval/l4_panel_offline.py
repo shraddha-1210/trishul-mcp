@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
             if row["id"] in done:
                 continue
             guard.check()
-            r = consensus.panel(row["text"], "unknown", "", config=cfg)
+            r = consensus.panel(row["text"], "unknown", "", config=cfg, use_cache=False)  # measure the judges, not the cache
             rec = {"id": row["id"], "label": row["label"], "group": row["group"],
                    "panel_verdict": r.verdict, "panel_latency_ms": round(r.latency_ms, 1),
                    "votes": {j: v.as_dict() for j, v in r.votes.items()}}

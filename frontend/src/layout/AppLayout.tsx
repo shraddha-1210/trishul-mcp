@@ -1,6 +1,9 @@
 import { useEffect } from "react"
 import { Outlet, useLocation } from "react-router-dom"
 
+import { useLiveSocket } from "@/hooks/useLiveSocket"
+import { STATUS_REFRESH_MS, useSystemStore } from "@/stores/system"
+
 import { Sidebar } from "./Sidebar"
 import { TopBar } from "./TopBar"
 
@@ -22,6 +25,13 @@ function ScrollToHash() {
 }
 
 export function AppLayout() {
+  useLiveSocket() // one socket for every page: Simulator traces and the Live Traffic feed
+  const refreshSystem = useSystemStore((s) => s.refresh)
+  useEffect(() => {
+    refreshSystem()
+    const id = setInterval(refreshSystem, STATUS_REFRESH_MS)
+    return () => clearInterval(id)
+  }, [refreshSystem])
   return (
     <div className="flex min-h-screen">
       <ScrollToHash />

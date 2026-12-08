@@ -1,0 +1,38 @@
+{
+  "model": "models\\judge_c_deberta",
+  "threshold": 0.5,
+  "epoch": 2,
+  "val": {
+    "tp": 85,
+    "fp": 1,
+    "fn": 7,
+    "tn": 352,
+    "precision": 0.9884,
+    "recall": 0.9239,
+    "f1": 0.9551,
+    "benign_block_rate": 0.0028
+  },
+  "test_full_eval_splits": {
+    "tp": 673,
+    "fp": 3,
+    "fn": 0,
+    "tn": 1247,
+    "precision": 0.9956,
+    "recall": 1.0,
+    "f1": 0.9978,
+    "benign_block_rate": 0.0024
+  },
+  "test_rows": 1923,
+  "mean_ms_per_row": 182.2,
+  "test_panel_subset": {
+    "tp": 100,
+    "fp": 0,
+    "fn": 0,
+    "tn": 48,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "benign_block_rate": 0.0
+  },
+  "test_panel_subset_rows": 148
+}

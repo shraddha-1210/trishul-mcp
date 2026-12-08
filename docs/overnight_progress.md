@@ -140,3 +140,41 @@ Committed together: they share the judge wiring and were verified in the same su
   cards updated (L6 was still shown as "designed"); builds, no lint errors. No screenshots.
 
 ## Phases E1, E2, F: NOT STARTED (not defined in the repo)
+
+## Final submission build, Part A (frontend + backend completion): IN PROGRESS (2026-11-30)
+- Built: audit HMAC chain (`audit/db.py`: prev_hmac/row_hmac, HMAC-SHA256, per-install key file
+  `*.hmac.key` beside the DB or `TRISHUL_AUDIT_HMAC_KEY`; legacy pre-chain rows reported, never
+  verified; tail truncation not detectable without an external anchor). Routes: `/api/stats`
+  (real rows only, seeded demo history excluded and counted), `/api/audit` filters
+  (attack_id, decision, since, until, include_seeded), `/api/audit/{id}`, `/api/audit/verify`,
+  `/api/audit/attack-ids`, `/api/config` (read-only). `/ws/live` frames carry a server `ts`.
+  CORS adds the vite preview port 4173. `/api/metrics` and seeding unchanged (tests depend on them).
+- Frontend: Live Traffic, Audit Log (filters, HMAC badge, per-row trace), Settings pages;
+  Dashboard on `/api/stats`; Architecture and sidebar use live / scaffolded / not_built
+  (green / amber / red): not built = Layer 0 Rust monitor, Judge C DeBERTa; scaffolded = L6
+  periodic retrain; HMAC chain now live. One `/ws/live` socket for the whole app (AppLayout).
+- Tests: `audit/tests/test_chain.py` 19 passed (real SQLite, raw-SQL tampering).
+  Baseline rest-of-suite (`--ignore=backend/tests`, 1.2 GB RAM free, judges loading):
+  4 failed / 385 passed / 1 xfailed, log `eval/results/final_submission/baseline_rest_suite.txt`.
+  All 4 pass run alone (L5 p95, L6 p95, L3 judge_timeout, L1 OCR fail-closed): resource-bound.
+
+## Final build, Part B (2026-12-05 to 2026-12-08): Layer 0, Judge C, L6 retrain, verdict cache, fixes
+- Layer 0 reference monitor BUILT (core/, Rust): MCP Streamable HTTP proxy for real agents; precheck
+  (capability token without consuming it, Layer 5 against the manifest the agent was served, Layer 6)
+  -> forward -> size limit -> inspect over mTLS (backend/core_api.py) -> release or redact; every
+  failure blocks; core-made blocks are audited. Tests: 6 Rust unit, 12 worker API, tools/core_e2e.py
+  11/11 with a real MCP client in Docker. Core overhead p50 0.032 / p95 0.254 / p99 1.31 ms (n=16).
+- Layer 6 periodic retrain BUILT (workers/layer6_anomaly/retrain.py): learns from allowed traffic,
+  50 rows per session max, model-only gates (cap off) at the live model's benign cost, a 10 % flood
+  floor, atomic swap with rollback copies. 6/6 tests. Finding: the shipped IsolationForest alone
+  catches 1 of 100 synthetic floods; a healthy retrain reaches 38 of 100 at 3 of 300 benign.
+- Verdict cache (§3.6 step 5) with single flight: identical content judged once (14.4 s -> 0.12 s).
+- Judge panel per §3.6: weighted_majority (A 1.0, B 0.6, C 0.8), quorum 1.0, degraded lane, judge D
+  veto unchanged. Layer 6 judge-escalation budget (§3.8 step 4). Layer 3 rescans 2a + 2b only (§3.5).
+- Judge C: v1 learned the MCPTox layout shortcut and was discarded; a held-out probe gate now guards
+  loading. v2 data rebuilt; training status in the commit message.
+- Fixes: Docker image could not run the backend (missing packages/folders); flood endpoint lost all
+  results on one failed call; capability key fetch blocked the mock server's event loop (likely cause
+  of the Docker 502); flood mechanism attribution; Layer 3 wording; audit page error swallowed.
+- Frontend: Architecture and placeholder pages removed (owner request); status, layer names, config
+  values and the alert bell are all read live from the API.

@@ -1,0 +1,5 @@
+
+flood: 29 BLOCK / 1 ALLOW of 30; by mechanism {'allowed': 1, 'judge_failclosed': 13, 'l3_judge_failclosed': 2, 'l6_anomaly': 4, 'l6_rate_cap': 10}; first L6 block at call 17; wall 75347 ms; allowed calls [1]
+..............................................
+46 passed in 747.15s (0:12:27)
+exit 0

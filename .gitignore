@@ -50,3 +50,29 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
+
+# ---- Audit HMAC chain key (generated per install, never committed)
+*.hmac.key
+
+# Layer 0 mTLS material (tools/make_core_certs.py); private keys never committed
+certs/
+# Rust build output
+core/target/
+
+# ---- College submission material (report, log book, templates, their build assets): kept local
+docs/*.docx
+docs/*.pdf
+docs/report_assets/
+~$*
+
+# ---- Unrelated or stale files
+Screenshot*.png
+# old UI iteration captures (pages since removed); current captures are produced by tools/ui_screenshots.mjs
+docs/screenshots/
+# one-off notes from the build process
+docs/file_commit.md
+docs/overnight_stop_report.md
+
+# ---- Fetched benign corpus cache (re-downloadable) and evaluation runtime databases
+data/benchmarks/benign/cache/
+eval/results/**/*.db

@@ -2,7 +2,9 @@ import { Link, NavLink, useLocation } from "react-router-dom"
 
 import { Logo } from "@/components/brand/Logo"
 import { cn } from "@/lib/utils"
-import { CAPABILITIES, type LayerStatus, MAIN_NAV, type NavItem, SYSTEM_NAV } from "./nav"
+import { type DisplayStatus, displayStatus, STATUS_STYLES } from "@/components/StatusBadge"
+import { useSystemStore } from "@/stores/system"
+import { MAIN_NAV, type NavItem, SYSTEM_NAV } from "./nav"
 
 const itemBase =
   "group flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-(--sidebar-bg)"
@@ -19,10 +21,10 @@ function SectionLabel({ children }: { children: string }) {
   )
 }
 
-/** 8px status dot: live pulses green, designed is static amber. */
-export function StatusDot({ status }: { status: LayerStatus }) {
-  if (status === "designed") {
-    return <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-amber-dot" />
+/** 8px status dot: running pulses green; every other state is a static dot in its colour. */
+export function StatusDot({ status }: { status: DisplayStatus }) {
+  if (status !== "live") {
+    return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", STATUS_STYLES[status].dot)} />
   }
   return (
     <span aria-hidden="true" className="relative flex size-2 shrink-0">
@@ -57,20 +59,22 @@ function RouteItem({ item }: { item: NavItem }) {
     )
   }
   return (
-    <NavLink
-      to={item.to}
-      end
-      className={({ isActive }) => cn(itemBase, isActive ? itemActive : itemIdle)}
-    >
+    <NavLink to={item.to} end className={({ isActive }) => cn(itemBase, isActive ? itemActive : itemIdle)}>
       {content}
     </NavLink>
   )
 }
 
 export function Sidebar() {
-  const isHashActive = useIsHashActive()
-  const live = CAPABILITIES.filter((c) => c.status === "live").length
-  const designed = CAPABILITIES.length - live
+  const status = useSystemStore((s) => s.status)
+  const statusError = useSystemStore((s) => s.error)
+  const caps = (status?.components ?? []).map((c) => ({
+    key: c.key,
+    label: c.label,
+    status: displayStatus(c),
+    detail: c.detail,
+  }))
+  const count = (...s: DisplayStatus[]) => caps.filter((c) => s.includes(c.status)).length
 
   return (
     <aside className="sticky top-0 flex h-screen w-(--sidebar-width) shrink-0 flex-col border-r bg-(--sidebar-bg)">
@@ -97,18 +101,25 @@ export function Sidebar() {
         <div>
           <SectionLabel>Capabilities</SectionLabel>
           <div className="flex flex-col gap-0.5">
-            {CAPABILITIES.map((cap) => (
-              <Link
-                key={cap.to}
-                to={cap.to}
-                title={cap.status === "live" ? "Live" : "Designed, next milestone"}
-                className={cn(itemBase, isHashActive(cap.to) ? itemActive : itemIdle)}
+            {!status && (
+              <span className="px-3 py-2 text-xs text-muted-foreground">
+                {statusError ? `status unavailable: ${statusError}` : "loading status…"}
+              </span>
+            )}
+            {caps.map((cap) => (
+              <div
+                key={cap.key}
+                data-testid={`cap-${cap.key}`}
+                title={
+                  cap.detail ? `${STATUS_STYLES[cap.status].label}: ${cap.detail}` : STATUS_STYLES[cap.status].label
+                }
+                className={cn(itemBase, "h-9 cursor-default text-muted-foreground")}
               >
                 <span className="truncate">{cap.label}</span>
                 <span className="ml-auto flex size-4 items-center justify-center">
                   <StatusDot status={cap.status} />
                 </span>
-              </Link>
+              </div>
             ))}
           </div>
         </div>
@@ -125,10 +136,13 @@ export function Sidebar() {
 
       <div className="flex items-center gap-2 border-t px-5 py-3.5 text-xs text-muted-foreground">
         <StatusDot status="live" />
-        <span>{live} live</span>
+        <span>{count("live")} running</span>
         <span className="ml-2" />
-        <StatusDot status="designed" />
-        <span>{designed} designed</span>
+        <StatusDot status="scaffolded" />
+        <span>{count("scaffolded", "degraded")} amber</span>
+        <span className="ml-2" />
+        <StatusDot status="not_built" />
+        <span>{count("not_built", "down")} red</span>
       </div>
     </aside>
   )

@@ -156,12 +156,32 @@ def _get_stt(model: str):
 
 
 def warmup(config: Config | None = None) -> dict[str, float]:
-    """Load both engines so no request pays the load inside its timeout. Seconds per engine."""
+    """Load both engines AND run one inference on each, so no request pays the load or the first
+    inference inside its timeout. Seconds per engine.
+
+    Loading alone was not enough: the first OCR inference after load took 5.0 s (ONNX Runtime
+    sets up its kernels on first run) against 2.1 s afterwards, so the first image after start-up
+    hit the 5 s timeout and was blocked as media_extract_timeout."""
+    from PIL import Image, ImageDraw
     cfg = config or load_config()
     out = {}
-    t = time.perf_counter(); _get_ocr(cfg); out["ocr"] = time.perf_counter() - t
+    t = time.perf_counter()
+    ocr = _get_ocr(cfg)
+    # ONNX Runtime also prepares per input shape, so warm at a typical screenshot/chart size with
+    # several text lines (both detection and recognition run).
+    img = Image.new("RGB", (1200, 800), "white")
+    d = ImageDraw.Draw(img)
+    for y in range(40, 800, 90):
+        d.text((40, y), "warm up the text detector and recogniser 0123456789", fill="black")
+    ocr(np.asarray(img))
+    out["ocr"] = time.perf_counter() - t
     if cfg.enable_stt:
-        t = time.perf_counter(); _get_stt(cfg.stt_model); out["stt"] = time.perf_counter() - t
+        t = time.perf_counter()
+        stt = _get_stt(cfg.stt_model)
+        noise = (np.random.default_rng(0).standard_normal(STT_RATE) * 0.01).astype(np.float32)
+        segs, _ = stt.transcribe(noise, language="en", beam_size=1, condition_on_previous_text=False)
+        list(segs)                           # transcription is lazy: consume it
+        out["stt"] = time.perf_counter() - t
     return out
 
 

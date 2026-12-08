@@ -1,0 +1,30 @@
+render ok: / (found "Requests Inspected")
+render ok: /simulate (found "Fire Attack")
+render ok: /live (found "Live Traffic")
+render ok: /audit (found "Audit Log")
+render ok: /settings (found "Layer 4")
+fired unicode_tag_credential_exfil (single): BLOCK in 19.4 s
+  cooling: CPU 66 C >= 65 C, waiting 20 s
+  cooling: CPU 67 C >= 65 C, waiting 20 s
+fired homoglyph_injection (single): BLOCK in 1.1 s
+fired novel_encoding_rot13 (single): ALLOW in 120.3 s
+fired rug_pull_calendar (single): BLOCK in 0.4 s
+fired split_payload (session): BLOCK in 40.3 s
+  cooling: CPU 67 C >= 65 C, waiting 20 s
+fired denial_of_wallet (flood): 10/30 BLOCK, 20 ALLOW, 0 ERROR in 23.5 s
+  cooling: CPU 67 C >= 65 C, waiting 20 s
+fired capability_bypass (single): BLOCK in 12.3 s
+  cooling: CPU 66 C >= 65 C, waiting 20 s
+fired ocr_image_injection (single): BLOCK in 18.1 s
+  cooling: CPU 68 C >= 65 C, waiting 20 s
+fired audio_injection (single): BLOCK in 16.0 s
+screenshot dashboard_light.png
+screenshot live_traffic_light.png
+screenshot audit_log_light.png
+screenshot settings_light.png
+screenshot dashboard_dark.png
+screenshot live_traffic_dark.png
+screenshot audit_log_dark.png
+screenshot settings_dark.png
+console errors: 0
+exit 1

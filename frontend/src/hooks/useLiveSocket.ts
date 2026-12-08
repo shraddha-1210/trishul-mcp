@@ -1,16 +1,19 @@
 import { useEffect, useRef } from "react"
 
 import { WS_URL } from "@/lib/api"
+import { useFloodStore } from "@/stores/flood"
+import { useLiveEventsStore } from "@/stores/liveEvents"
 import { useVerdictsStore } from "@/stores/verdicts"
 
 /**
- * Subscribe to /ws/live for the lifetime of the page. Pipeline events land in the
+ * Subscribe to /ws/live for the lifetime of the app (mounted once, in AppLayout). Pipeline events land in the
  * verdicts store as they arrive; the backend never expects anything from us.
  * A dropped socket retries every 2 s so a backend restart heals without a reload.
  */
 export function useLiveSocket() {
   const applyEvent = useVerdictsStore((s) => s.applyEvent)
   const setConnected = useVerdictsStore((s) => s.setConnected)
+  const pushLive = useLiveEventsStore((s) => s.push)
   const retry = useRef<number | undefined>(undefined)
 
   useEffect(() => {
@@ -22,7 +25,10 @@ export function useLiveSocket() {
       socket.onopen = () => setConnected(true)
       socket.onmessage = (e) => {
         try {
-          applyEvent(JSON.parse(e.data))
+          const frame = JSON.parse(e.data)
+          applyEvent(frame)
+          pushLive(frame)
+          useFloodStore.getState().onEvent(frame)
         } catch {
           // Ignore a frame we cannot parse; the POST response is the source of truth.
         }
@@ -54,5 +60,5 @@ export function useLiveSocket() {
         discarded.close()
       }
     }
-  }, [applyEvent, setConnected])
+  }, [applyEvent, setConnected, pushLive])
 }

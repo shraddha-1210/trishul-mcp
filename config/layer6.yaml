@@ -5,9 +5,21 @@ contamination: 0.02
 # Static cap: more than this many calls from one session inside the window are refused,
 # with or without a trained model. Exactly at the cap passes; one over is refused.
 escalation_rate_cap: 20
-# Specification default. NOT implemented: the model is trained offline by
-# training/train_l6_isoforest.py and is not retrained while the backend runs (docs/limitations.md).
+# §3.8 step 4: at most this many judge escalations (real judge calls; cached verdicts are free) per
+# session per window_seconds. Beyond it the case is held (BLOCK) without asking the judges.
+judge_escalation_cap: 20
+# Periodic retrain (workers/layer6_anomaly/retrain.py), run by the backend every
+# retrain_interval_minutes (specification default 30; 0 disables). A candidate model trained on recent
+# normal traffic replaces the live one only if it passes the promotion gates below.
 retrain_interval_minutes: 30
+retrain_window_hours: 24            # how far back "recent normal traffic" reaches
+retrain_min_samples: 200            # fewer normal calls than this: skip (cold or quiet system)
+retrain_max_rows_per_session: 50    # one session cannot dominate (or poison) the baseline
+retrain_holdout_fraction: 0.2       # sessions held out to check the candidate on unseen traffic
+retrain_max_normal_flag_rate: 0.02  # gate: candidate may flag at most 2 % of held-out normal calls
+retrain_skip_above_c: 80            # thermal: defer the retrain while the CPU is this hot
+retrain_min_flood_recall: 0.10      # gate: the model alone (cap off) must catch >= 10 % of probe floods.
+                                    # The shipped offline model catches 1 of 100 on its own (2026-12-07).
 # Short horizon of the per-tool request-rate feature. Not in the specification: implementor
 # choice (docs/limitations.md). The model must be retrained if it changes.
 burst_seconds: 5

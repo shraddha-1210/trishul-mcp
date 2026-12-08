@@ -1,0 +1,61 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+hypothesis profile 'default'
+rootdir: C:\trishul-mcp
+configfile: pytest.ini
+plugins: anyio-4.14.2, hypothesis-6.167.1, asyncio-1.4.0, cov-7.1.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 7 items
+
+backend/tests/test_flood_and_status.py::test_flood_30_concurrent_calls_is_blocked 
+flood: 29 BLOCK / 1 ALLOW of 30; by mechanism {'l6_cap': 10, 'l6_anomaly': 4, 'judge_timeout': 0, 'other': 15}; first L6 block at call 17; wall 77273 ms; allowed calls [6]
+PASSED
+backend/tests/test_flood_and_status.py::test_flood_endpoint_refuses_non_flood_attack C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\joblib\numpy_pickle.py:207: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+  array.shape = self.shape
+PASSED
+backend/tests/test_flood_and_status.py::test_verdict_frames_carry_session_and_step PASSED
+backend/tests/test_flood_and_status.py::test_status_reports_every_component_with_runtime_probe C:\Users\Shraddha Jagtap\AppData\Local\Programs\Python\Python312\Lib\site-packages\joblib\numpy_pickle.py:207: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+  array.shape = self.shape
+PASSED
+backend/tests/test_flood_and_status.py::test_status_reports_mcp_server_down PASSED
+backend/tests/test_flood_and_status.py::test_data_pipeline_counts_real_files C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\command_code_injection.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\confused_deputy_exfil.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\data_exfiltration.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\indirect_prompt_injection.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\phishing_url_injection.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\pii_harvesting.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\rugpull_redefinition.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\schema_drift.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\secret_credential_leak.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:126: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\tool_description_poisoning.jsonl' mode='r' encoding='utf-8'>
+  expect_seeds = sum(sum(1 for ln in f.open(encoding="utf-8") if ln.strip())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\trishul-mcp\backend\tests\test_flood_and_status.py:130: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\trishul-mcp\\data\\seeds\\command_code_injection.jsonl' mode='r' encoding='utf-8'>
+  assert d["seeds"]["classes"][0]["samples"][0] == json.loads(first.open(encoding="utf-8").readline())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+PASSED
+backend/tests/test_flood_and_status.py::test_data_pipeline_reports_missing_dirs PASSED
+
+======================== 7 passed in 174.01s (0:02:54) ========================
+exit 0

@@ -252,8 +252,11 @@ def run_layer_2b(text: str) -> LayerResult:
     )
 
 
-def run_layer_4(text: str, ctx: ToolContext) -> LayerResult:
-    j = judge_panel(text, ctx.tool_name, ctx.tool_description)
+def run_layer_4(text: str, ctx: ToolContext, ambiguous: bool = True) -> LayerResult:
+    # ambiguous: Layer 2b escalated (degraded lane only). Each real judge call spends this
+    # session's judge-escalation budget (Layer 6, §3.8 step 4); a cached verdict is free.
+    j = judge_panel(text, ctx.tool_name, ctx.tool_description, ambiguous=ambiguous,
+                    budget=lambda: anomaly.get_layer().consume_judge_escalation(ctx.session_id))
     return LayerResult(
         layer="4", name="Judge", verdict=j.verdict,
         latency_ms=round(j.latency_ms, 3),
@@ -310,9 +313,14 @@ class Run:
 
 
 async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source: str,
-                     run_id: str, attack_id: str, emit: Emit) -> Run:
+                     run_id: str, attack_id: str, emit: Emit,
+                     request_side: dict[str, LayerResult] | None = None) -> Run:
     """Run the cascade. fetch_response() is awaited only once every request-side
-    layer has passed, i.e. this is the moment the call is forwarded to the tool."""
+    layer has passed, i.e. this is the moment the call is forwarded to the tool.
+
+    request_side: results of Layers 5 and 6 already computed for this call (by the Layer 0
+    reference monitor's pre-check, before it forwarded the call). They are reused, not re-run,
+    so Layer 6 does not count the call twice."""
     trace: list[LayerResult] = []
     current: str | None = None
     tool_call_ms: float | None = None
@@ -359,7 +367,13 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
             continue
         await emit({"event": "layer_start", "layer": layer_id, "name": name,
                     "run_id": run_id, "attack_id": attack_id})
-        result = await run_in_threadpool(fn, current or "", ctx)
+        if request_side is not None and layer_id in REQUEST_SIDE:
+            result = request_side[layer_id]
+        elif layer_id == "4":
+            ambiguous = any(lr.verdict == "ESCALATE" for lr in trace)
+            result = await run_in_threadpool(run_layer_4, current or "", ctx, ambiguous)
+        else:
+            result = await run_in_threadpool(fn, current or "", ctx)
         trace.append(result)
         await emit({"event": "layer_complete", "layer": layer_id, "name": name,
                     "run_id": run_id, "attack_id": attack_id, "verdict": result.verdict,

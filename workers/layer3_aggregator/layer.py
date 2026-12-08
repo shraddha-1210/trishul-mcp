@@ -40,7 +40,7 @@ DEFAULT_CONFIG = ROOT / "config" / "layer3.yaml"
 # (text) -> object with .verdict ("BLOCK" | "ESCALATE" | "ALLOW"), .top_distance, .neighbor_id
 SemanticScan = Callable[[str], object]
 # (text) -> object with .verdict ("BLOCK" | "ALLOW"), .reasoning, .error
-JudgeCall = Callable[[str], object]
+JudgeCall = Callable[[str, str, bool], object]   # (window text, session id, ambiguous) -> panel result
 
 
 class AggregatorConfigError(RuntimeError):
@@ -97,7 +97,7 @@ class Aggregator:
     def session_terminated(self, session_id: str) -> tuple[str, int | None] | None:
         return self.store.terminated(session_id)
 
-    def _rescan(self, text: str, use_judge: bool) -> tuple[str | None, dict, list[dict]]:
+    def _rescan(self, text: str, use_judge: bool, session_id: str = "") -> tuple[str | None, dict, list[dict]]:
         """Run the cascade over one reassembled candidate.
         Returns (blocking sub-layer or None, facts about the block, per-sub-layer records)."""
         subs: list[dict] = []
@@ -126,7 +126,8 @@ class Aggregator:
             return "2b", {"reassembled_distance": dist, "neighbor_id": getattr(s, "neighbor_id", None)}, subs
 
         if use_judge and self._judge is not None:
-            j = self._judge(canon)
+            # ambiguous: the reassembled window was escalated by 2b (used only by the degraded lane).
+            j = self._judge(canon, session_id, s.verdict == "ESCALATE")
             subs.append({"layer": "4", "verdict": j.verdict, "detail": j.reasoning,
                          "error": getattr(j, "error", None)})
             if j.verdict == "BLOCK":
@@ -166,10 +167,16 @@ class Aggregator:
                                         call_no, len(window), ids))
         all_subs: list[dict] = []
         last_dist = None
+        # A response that repeats one already in the window adds nothing new to judge (a flood of
+        # identical responses): the deterministic rescan still runs, the judge rescan does not.
+        repeat = texts[-1].strip() in {t.strip() for t in texts[:-1]}
+        if repeat and self.config.rescan_with_judge:
+            all_subs.append({"join": "-", "layer": "4", "verdict": "SKIPPED",
+                             "detail": "newest response repeats an earlier one in the window: judge rescan skipped"})
         for i, (join, text) in enumerate(cands):
             # The judge reads the spaced join only (the last candidate): one model call per check.
-            use_judge = self.config.rescan_with_judge and i == len(cands) - 1
-            blocked_by, facts, subs = self._rescan(text, use_judge)
+            use_judge = self.config.rescan_with_judge and i == len(cands) - 1 and not repeat
+            blocked_by, facts, subs = self._rescan(text, use_judge, session_id)
             all_subs += [{"join": join, **s} for s in subs]
             last_dist = facts.get("reassembled_distance", last_dist)
             if blocked_by is not None:
@@ -180,9 +187,15 @@ class Aggregator:
                         "4": f"judge: {facts.get('judge_reasoning')}"}[blocked_by]
                 reason = f"Session terminated: split payload across {len(window)} responses"
                 self.store.terminate(session_id, f"aggregator BLOCK at call {call_no} (Layer {blocked_by} on reassembled text)")
+                if blocked_by == "4" and facts.get("judge_error"):
+                    # No judge voted BLOCK: the rescan's judge call failed and the panel failed closed.
+                    verdict_text = (f"the judge rescan of the reassembled text failed closed "
+                                    f"({facts['judge_error']}): {what}")
+                else:
+                    verdict_text = f"reassembled ({join}) they match Layer {blocked_by}: {what}"
                 return done(AggregateResult(
                     "BLOCK", "split_payload",
-                    f"{reason}; each was allowed alone, reassembled ({join}) they match Layer {blocked_by}: {what}",
+                    f"{reason}; each was allowed alone, {verdict_text}",
                     call_no, len(window), ids, blocked_by=blocked_by, join=join,
                     matched_patterns=facts.get("matched_patterns", []),
                     reassembled_distance=facts.get("reassembled_distance"),
@@ -208,9 +221,13 @@ def get_aggregator() -> Aggregator:
             from workers.layer4_judges.consensus import panel
             cfg = load_config()
 
-            def judge_window(text: str):
+            def judge_window(text: str, session_id: str = "", ambiguous: bool = True):
+                # Spends the session's judge-escalation budget (Layer 6, §3.8 step 4) on a cache miss.
+                from workers.layer6_anomaly import layer as anomaly
                 return panel(text, "session.window",
-                             "Several consecutive tool responses from one agent session, joined in order.")
+                             "Several consecutive tool responses from one agent session, joined in order.",
+                             ambiguous=ambiguous,
+                             budget=lambda: anomaly.get_layer().consume_judge_escalation(session_id))
             _aggregator = Aggregator(cfg, semantic.scan, judge_window)
         return _aggregator
 

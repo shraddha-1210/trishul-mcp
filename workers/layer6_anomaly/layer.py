@@ -55,6 +55,18 @@ class Config:
     model_path: Path
     scaler_path: Path
     threshold_path: Path
+    # Periodic retrain (workers/layer6_anomaly/retrain.py). Defaults keep old config files valid.
+    retrain_window_hours: float = 24.0
+    retrain_min_samples: int = 200
+    retrain_max_rows_per_session: int = 50
+    retrain_holdout_fraction: float = 0.2
+    retrain_max_normal_flag_rate: float = 0.02
+    retrain_skip_above_c: float = 80.0
+    retrain_min_flood_recall: float = 0.10
+    # §3.8 step 4: judge escalations per session per window_seconds. Each real judge call counts
+    # (Layer 4, and Layer 3's optional judge rescan); cached verdicts are free. Beyond it the case
+    # is held (BLOCK) instead of being sent to the costly judges. The spec default is 20 per minute.
+    judge_escalation_cap: int = 20
 
 
 @dataclass
@@ -96,11 +108,24 @@ def load_config(path: Path = DEFAULT_CONFIG) -> Config:
                    retrain_interval_minutes=float(raw["retrain_interval_minutes"]),
                    burst_seconds=float(raw["burst_seconds"]),
                    model_path=ROOT / raw["model_path"], scaler_path=ROOT / raw["scaler_path"],
-                   threshold_path=ROOT / raw["threshold_path"])
+                   threshold_path=ROOT / raw["threshold_path"],
+                   retrain_window_hours=float(raw.get("retrain_window_hours", 24.0)),
+                   retrain_min_samples=int(raw.get("retrain_min_samples", 200)),
+                   retrain_max_rows_per_session=int(raw.get("retrain_max_rows_per_session", 50)),
+                   retrain_holdout_fraction=float(raw.get("retrain_holdout_fraction", 0.2)),
+                   retrain_max_normal_flag_rate=float(raw.get("retrain_max_normal_flag_rate", 0.02)),
+                   retrain_skip_above_c=float(raw.get("retrain_skip_above_c", 80.0)),
+                   retrain_min_flood_recall=float(raw.get("retrain_min_flood_recall", 0.10)),
+                   judge_escalation_cap=int(raw.get("judge_escalation_cap", 20)))
     except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as e:
         raise AnomalyConfigError(f"{path}: {e!r}") from e
     if c.window_seconds <= 0 or c.escalation_rate_cap < 1:
         raise AnomalyConfigError(f"{path}: window_seconds and escalation_rate_cap must be positive")
+    if c.judge_escalation_cap < 1:
+        raise AnomalyConfigError(f"{path}: judge_escalation_cap must be >= 1")
+    if not (0 < c.retrain_holdout_fraction < 1) or c.retrain_min_samples < 10 or c.retrain_max_rows_per_session < 1:
+        raise AnomalyConfigError(f"{path}: retrain_holdout_fraction must be in (0, 1), "
+                                 "retrain_min_samples >= 10, retrain_max_rows_per_session >= 1")
     return c
 
 
@@ -130,6 +155,7 @@ class AnomalyLayer:
         # Time-of-day is local wall-clock time.
         self.utc_offset_s = (time.localtime().tm_gmtoff if utc_offset_s is None else utc_offset_s)
         self._fallback: dict[str, deque[float]] = defaultdict(deque)
+        self._judge_calls: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
 
     def _static_count(self, session_id: str, now: float) -> int:
@@ -147,11 +173,13 @@ class AnomalyLayer:
         now = time.time() if now is None else now
         cap = self.config.escalation_rate_cap
         static_n = self._static_count(session_id, now)
+        model = self.model   # one reference for the whole call: a retrain swap cannot split it
+        row: list[float] | None = None
 
         def done(r: AnomalyResult) -> AnomalyResult:
             if r.store_ok:
                 try:
-                    self.store.set_verdict(session_id, call_id, r.verdict, r.reason, r.anomaly_score)
+                    self.store.set_verdict(session_id, call_id, r.verdict, r.reason, r.anomaly_score, row)
                 except sqlite3.Error:
                     r.store_ok = False
             r.latency_ms = (time.perf_counter() - t0) * 1000
@@ -169,28 +197,28 @@ class AnomalyLayer:
                     "BLOCK", "rate_cap_exceeded",
                     f"{static_n} calls in {self.config.window_seconds:g} s exceeds the cap of {cap} "
                     f"(state store unavailable: static cap only)", static_n, cap, store_ok=False,
-                    model_loaded=self.model is not None))
+                    model_loaded=model is not None))
             return done(AnomalyResult(
                 "ALLOW", "feature_store_unavailable",
                 f"State store unavailable ({e.__class__.__name__}): static cap only, "
                 f"{static_n} of {cap} calls in the window", static_n, cap, store_ok=False,
-                model_loaded=self.model is not None))
+                model_loaded=model is not None))
 
         n = len(window)
         row = features.compute(window, now, tool, first_seen, self.utc_offset_s,
                                self.config.burst_seconds)
         feats = {k: round(v, 4) for k, v in zip(features.FEATURE_NAMES, row)}
         score = thr = None
-        if self.model is not None:
-            score, thr = round(self.model.score(row), 6), self.model.threshold
+        if model is not None:
+            score, thr = round(model.score(row), 6), model.threshold
         base = dict(calls_in_window=n, cap=cap, anomaly_score=score, threshold=thr, features=feats,
-                    model_loaded=self.model is not None)
+                    model_loaded=model is not None)
         if n > cap:
             return done(AnomalyResult(
                 "BLOCK", "rate_cap_exceeded",
                 f"Rate cap exceeded: {n} calls from this session in {self.config.window_seconds:g} s "
                 f"(cap {cap}); call refused before forwarding, the judge is not consulted", **base))
-        if self.model is None:
+        if model is None:
             return done(AnomalyResult(
                 "ALLOW", "warming_up",
                 f"Model not trained yet (warming_up): static cap only, {n} of {cap} calls in the window",
@@ -206,6 +234,27 @@ class AnomalyLayer:
             "ALLOW", "ok",
             f"Normal call pattern: score {score:.3f} < {thr:.3f} "
             f"({n} of {cap} calls in the window)", **base))
+
+    def consume_judge_escalation(self, session_id: str, now: float | None = None) -> bool:
+        """Spend one judge escalation from this session's budget. False: budget spent, hold the case.
+        In memory (a restart refills every budget); sessions with no calls in the window are dropped."""
+        now = time.time() if now is None else now
+        with self._lock:
+            for sid in [s for s, q in self._judge_calls.items() if not q or q[-1] <= now - self.config.window_seconds]:
+                del self._judge_calls[sid]
+            q = self._judge_calls[session_id]
+            while q and q[0] <= now - self.config.window_seconds:
+                q.popleft()
+            if len(q) >= self.config.judge_escalation_cap:
+                return False
+            q.append(now)
+            return True
+
+    def swap_model(self, new: Model) -> Model | None:
+        """Make `new` the live model; returns the one it replaced. Atomic for check() callers."""
+        with self._lock:
+            old, self.model = self.model, new
+        return old
 
     def record(self, call_id: str, *, response_bytes: int, latency_ms: float, judge_ran: bool,
                decision: str, now: float | None = None) -> bool:

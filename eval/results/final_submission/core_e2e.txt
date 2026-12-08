@@ -1,0 +1,20 @@
+ Container trishul-mcp-backend-1 Running 
+ Container trishul-mcp-judge-gate-1 Running 
+ Container trishul-mcp-mock-server-1 Running 
+ Container trishul-mcp-frontend-1 Running 
+ Container trishul-mcp-core-1 Running 
+ Container trishul-mcp-certs-run-237da8d7d07c Creating 
+ Container trishul-mcp-certs-run-237da8d7d07c Created 
+PASS  benign search.query released unchanged: 168 chars, identical to direct=True, 123 ms
+PASS  unicode-tag attack redacted after inspection: Blocked at Layer 1.5 (Normalize): Obfuscation detected (tag_block); 92 invisible chars str | layer 1.5 audit 145
+PASS  rug pull refused before forwarding: Blocked at Layer 5 (Schema Drift): Schema drift since approval: tool description changed; 
+PASS  no token refused: Blocked at Layer 0 (Reference Monitor): invalid_token: token_missing (no capability token 
+PASS  wrong-scope token refused: Blocked at Layer 0 (Reference Monitor): invalid_token: scope_denied (token grants tools/ca
+PASS  unlisted tool refused (schema_unverified): Blocked at Layer 0 (Reference Monitor): schema_unverified: the agent called a tool it was 
+PASS  resources/read refused: {"code": -32601, "data": {"trishul_reason": "method_not_allowed"}, "message": "method \"re
+PASS  server SSE stream refused: HTTP 405
+PASS  MCP SDK client: blocked call surfaces as a tool error: [Trishul] Tool response blocked (Blocked at Layer 5 (Schema Drift): Schema drift since app
+PASS  MCP SDK client: benign call succeeds: 1 content part(s)
+PASS  core health + overhead measured: tool_calls 16 blocked 18 | core overhead p50 0.032 p95 0.254 p99 1.314 ms (n=16)
+RESULT: 11/11 passed
+exit 0

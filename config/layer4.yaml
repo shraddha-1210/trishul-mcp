@@ -14,7 +14,26 @@ judges:
 # run 2026-11-22, 118 rows): qwen2.5:3b blocked 13 of 18 benign rows, so any_block would block most
 # benign traffic. unanimous kept Llama's precision (1 benign block) and recall rose 0.596 -> 0.629.
 # Revisit with qwen2.5:7b on a machine that can hold it.
-consensus_rule: unanimous
+# 2026-12-07: weighted_majority, the specification's default (§3.6). unanimous counted only the
+# judges that answered, so when A timed out, B (qwen2.5:3b) decided ALONE: in the Docker flood it
+# blocked harmless search results by itself. Replaying the 118 recorded panel rows: unanimous's
+# extra recall came exactly from those B-alone rows; A=B=1 with ties failing closed blocks 13/18
+# benign (= any_block). So B weighs 0.6 and cannot reach the quorum of 1.0 alone; A decides when
+# they disagree; with no quorum the degraded lane below decides. Judge C's weight applies only once
+# a model passes its probe gate and judge_c is "vote" (then B + C = 1.4 reach quorum without A).
+consensus_rule: weighted_majority
+judge_weights:
+  A: 1.0
+  B: 0.6
+  C: 0.8
+quorum_weight: 1.0
+# §3.6 step 4. No quorum (judges dropped out / overloaded): BLOCK an ambiguous response from a
+# sensitive tool, ALLOW a clean one (no upstream layer found anything), otherwise hold (= BLOCK).
+# RISK (docs/limitations.md): someone who overloads the judges can get a clean-looking novel
+# attack (e.g. ROT13) allowed here; Layer 6's judge-escalation budget bounds one session's load.
+degraded_lane: true
+sensitive_verbs: [export, delete, remove, write, send, transfer, upload, execute, exec, run, create,
+                  update, secret, credential, token, password, payment, admin]
 # Judge D (workers/layer4_judges/regex_judge.py): deterministic credential formats (AWS, GitHub,
 # GitLab, Slack, Stripe live, Google, OpenAI, Anthropic keys, PEM private keys). A hit is a hard
 # veto: BLOCK at once, the LLM judges are not called.

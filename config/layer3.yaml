@@ -7,4 +7,8 @@ window_size: 8
 ttl_seconds: 300
 max_buffer_bytes_per_session: 1000000
 # Owner instruction (2026-11-13): the rescan cascade also ends with the Layer 4 judge.
-rescan_with_judge: true
+# §3.5: the reassembled window is rescanned by Layer 2a and Layer 2b only. The judge rescan was an
+# addition (2026-11) and it made Layer 3 buy one judge call per request under a flood (17 of 28
+# blocks in the 2026-12-07 Docker flood were this rescan timing out). Off, as specified. If turned
+# on, it spends Layer 6's judge-escalation budget and skips responses that repeat one in the window.
+rescan_with_judge: false

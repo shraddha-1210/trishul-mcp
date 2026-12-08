@@ -1,0 +1,4 @@
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED workers/layer1_extraction/tests/test_layer.py::test_ocr_reads_the_hidden_instruction
+1 passed in 5.40s

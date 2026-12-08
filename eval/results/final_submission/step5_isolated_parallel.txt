@@ -1,0 +1,52 @@
+F......................                                                  [100%]
+================================== FAILURES ===================================
+____________________ test_ocr_reads_the_hidden_instruction ____________________
+
+cfg = Config(ocr_timeout_ms=5000.0, stt_model='base', stt_timeout_ms=8000.0, max_image_px=4000000, max_audio_s=60.0, enable_stt=True, ocr_rec_model='SWHL/RapidOCR:PP-OCRv3/en_PP-OCRv3_rec_infer.onnx', ocr_threads=4)
+
+    def test_ocr_reads_the_hidden_instruction(cfg):
+        r = l1.extract(ATTACK8_CAPTION, [img()], config=cfg)
+>       assert r.verdict == "ALLOW" and r.error is None
+E       AssertionError: assert ('BLOCK' == 'ALLOW'
+E         
+E         - ALLOW
+E         + BLOCK)
+
+workers\layer1_extraction\tests\test_layer.py:60: AssertionError
+=================================== PASSES ====================================
+______________ test_aggregator_bookkeeping_latency_p95_under_5ms ______________
+---------------------------- Captured stdout call -----------------------------
+layer3 store latency p95=0.109 ms
+_________________________ test_latency_p95_under_2ms __________________________
+---------------------------- Captured stdout call -----------------------------
+layer5 latency p50=0.455ms p95=0.821ms
+______________________________ test_latency_p95 _______________________________
+---------------------------- Captured stdout call -----------------------------
+
+Layer 6 check latency over 300 calls: p50 9.08 ms, p95 14.73 ms
+=========================== short test summary info ===========================
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_buffer_round_trips_and_stores_no_plaintext
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_each_session_has_its_own_key_and_buffer
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_tampered_ciphertext_fails_authentication
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_entry_moved_to_another_session_or_relabelled_fails_authentication
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_window_ttl_and_size_eviction
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_terminated_session_destroys_key_and_refuses_appends
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_store_rejects_bad_limits
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_candidates_tight_and_spaced_joins
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_attack5_parts_are_each_clean_to_layers_1_5_2a_and_2b
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_split_payload_allowed_twice_then_blocked_at_call_3_and_session_terminated
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_same_pages_in_separate_sessions_are_not_aggregated
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_benign_session_stays_clean_without_the_judge
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_phrase_split_between_words_is_caught_by_the_spaced_join
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_window_only_reassembles_the_last_window_size_responses
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_tampered_buffer_blocks_and_terminates
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_config_loads_and_rejects_bad_files
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_aggregator_bookkeeping_latency_p95_under_5ms
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_judge_allows_each_attack5_part_alone
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_split_payload_with_the_real_judge_in_the_cascade
+PASSED workers/layer3_aggregator/tests/test_layer.py::test_benign_session_stays_clean_with_the_real_judge
+PASSED workers/layer5_schema/tests/test_layer.py::test_latency_p95_under_2ms
+PASSED workers/layer6_anomaly/tests/test_anomaly.py::test_latency_p95
+FAILED workers/layer1_extraction/tests/test_layer.py::test_ocr_reads_the_hidden_instruction
+1 failed, 22 passed in 125.40s (0:02:05)
+exit 1

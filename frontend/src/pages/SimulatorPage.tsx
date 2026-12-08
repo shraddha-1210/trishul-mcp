@@ -3,16 +3,17 @@ import { toast } from "sonner"
 
 import { PageHeader } from "@/components/PageHeader"
 import { AttackCard } from "@/components/simulator/AttackCard"
+import { FloodPanel } from "@/components/simulator/FloodPanel"
 import { Pipeline } from "@/components/simulator/Pipeline"
 import { TracePanel } from "@/components/simulator/TracePanel"
 import { VerdictBanner } from "@/components/simulator/VerdictBanner"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useLiveSocket } from "@/hooks/useLiveSocket"
 import { API_URL } from "@/lib/api"
-import type { AttackInfo, SimulateResponse } from "@/lib/types"
+import type { AttackInfo, FloodResponse, SimulateResponse } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { useAttacksStore } from "@/stores/attacks"
+import { useFloodStore } from "@/stores/flood"
 import { useVerdictsStore } from "@/stores/verdicts"
 
 function ConnectionDot({ connected }: { connected: boolean }) {
@@ -30,10 +31,12 @@ function ConnectionDot({ connected }: { connected: boolean }) {
 }
 
 export function SimulatorPage() {
-  useLiveSocket()
   const { attacks, setAttacks } = useAttacksStore()
   const { firing, run, connected, startRun, finishRun, failRun } = useVerdictsStore()
   const [loadError, setLoadError] = useState<string | null>(null)
+  const flood = useFloodStore((s) => s.flood)
+  const [flooding, setFlooding] = useState(false)
+  const busy = firing || flooding
 
   useEffect(() => {
     if (attacks.length) return
@@ -43,7 +46,42 @@ export function SimulatorPage() {
       .catch((e: Error) => setLoadError(e.message))
   }, [attacks.length, setAttacks])
 
+  /**
+   * A flood attack (mode "flood" in GET /api/attacks: denial_of_wallet) is one POST to
+   * /api/simulate/flood, which fires every call concurrently in one session on the backend.
+   * Each call's verdict frame arrives on /ws/live (matched by our session id) as it finishes,
+   * so the grid fills in while the POST is still open.
+   */
+  async function fireFlood(attack: AttackInfo) {
+    const sessionId = `ui-flood-${Date.now().toString(36)}`
+    const { start, finish, fail } = useFloodStore.getState()
+    start(attack.id, sessionId, attack.steps)
+    setFlooding(true)
+    try {
+      const res = await fetch(`${API_URL}/api/simulate/flood`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attack_id: attack.id, session_id: sessionId }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`)
+      const body: FloodResponse = await res.json()
+      finish(body)
+      const allowed = body.calls.filter((c) => c.final_verdict === "ALLOW").length
+      toast.message(`Flood finished: ${body.calls_sent - allowed} of ${body.calls_sent} blocked`, {
+        description: `${body.refused_by_l6} refused by Layer 6, ${body.judge_timeouts} judge fail-closed, ${allowed} reached the agent`,
+      })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e)
+      fail(message)
+      toast.error("Flood failed", { description: message })
+    } finally {
+      setFlooding(false)
+    }
+  }
+
   async function fire(attack: AttackInfo) {
+    if (attack.mode === "flood") return fireFlood(attack)
+    useFloodStore.getState().clear()
     // A multi-call attack (split payload) is fired call by call in one session, so Layer 3
     // sees every response. It stops at the first call that is blocked.
     const steps = attack.steps ?? 1
@@ -110,35 +148,41 @@ export function SimulatorPage() {
                 <AttackCard
                   key={attack.id}
                   attack={attack}
-                  firing={firing && run?.attackId === attack.id}
-                  disabled={firing}
+                  firing={(firing && run?.attackId === attack.id) || (flooding && flood?.attackId === attack.id)}
+                  disabled={busy}
                   onFire={() => fire(attack)}
                 />
               ))}
         </div>
 
         <div className="flex flex-col gap-4">
-          <Card className="gap-6 px-6 py-6 shadow-md">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Pipeline</span>
-              {run && (
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {run.runId ? `run ${run.runId}` : "starting…"}
-                </span>
-              )}
-            </div>
-            <Pipeline run={run} />
-          </Card>
-
-          {run?.result ? (
-            <>
-              <VerdictBanner result={run.result} />
-              <TracePanel run={run} />
-            </>
+          {flood ? (
+            <FloodPanel flood={flood} />
           ) : (
-            <Card className="items-center justify-center px-6 py-14 text-sm text-muted-foreground shadow-md">
-              {firing ? "Inspecting…" : "Fire an attack to see the verdict"}
-            </Card>
+            <>
+              <Card className="gap-6 px-6 py-6 shadow-md">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Pipeline</span>
+                  {run && (
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {run.runId ? `run ${run.runId}` : "starting…"}
+                    </span>
+                  )}
+                </div>
+                <Pipeline run={run} />
+              </Card>
+
+              {run?.result ? (
+                <>
+                  <VerdictBanner result={run.result} />
+                  <TracePanel run={run} />
+                </>
+              ) : (
+                <Card className="items-center justify-center px-6 py-14 text-sm text-muted-foreground shadow-md">
+                  {firing ? "Inspecting…" : "Fire an attack to see the verdict"}
+                </Card>
+              )}
+            </>
           )}
         </div>
       </div>
