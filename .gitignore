@@ -61,6 +61,8 @@ core/target/
 
 # ---- College submission material (report, log book, templates, their build assets): kept local
 docs/*.docx
+# viva study guide (personal; also covered by the line above)
+docs/Trishul_Viva_Guide*.docx
 docs/*.pdf
 docs/report_assets/
 ~$*
