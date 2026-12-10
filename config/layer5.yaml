@@ -1,0 +1,9 @@
+# Layer 5 (schema drift) configuration.
+#
+# trust_on_first_use: false (default) closes the trust-on-first-use gap. A tool that has no
+# approved snapshot is refused (BLOCK "unapproved_tool") and its manifest is held as pending
+# until an administrator approves it (POST /api/schema/pending/{tool}/approve, which needs the
+# TRISHUL_ADMIN_TOKEN header). The pending manifest is scanned by Layers 1.5 and 2a so the
+# reviewer sees what a detection layer found in its name, description and schema.
+# true restores the old behaviour: first sight records the manifest as approved and allows it.
+trust_on_first_use: false

@@ -6,6 +6,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
+class SchemaDecision(BaseModel):
+    hash: str = Field(min_length=8, max_length=128)  # hash of the pending manifest that was reviewed
+    note: str = Field(default="", max_length=500)
+
+
 class SimulateRequest(BaseModel):
     attack_id: str
     attack_text: str | None = None

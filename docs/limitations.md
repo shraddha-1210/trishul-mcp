@@ -447,6 +447,37 @@ slower), a faster judge runtime (GPU or quantised server), a passing Judge C (a 
 quorum), or a larger judge B. The evaluation sends text without the tool's real description, which
 the backend supplies, so the live rate may differ.
 
+## Layer 5 trusted a new tool on first use (TOFU): fixed 2026-12-10
+
+Layer 5 protects an approved manifest from later change (the rug pull). It used to accept a tool the
+first time it was seen: first sight recorded the manifest as the approved snapshot and returned ALLOW.
+A tool that was malicious from its first registration was therefore trusted, and every later call
+matched its own poisoned snapshot. Only the Layer 4 judges ever read a tool description.
+
+**Fix (implemented).** `config/layer5.yaml` `trust_on_first_use: false` (the default):
+
+- A tool with no approved snapshot is refused: BLOCK `unapproved_tool`, the call is never forwarded,
+  and its manifest is held in the `pending_tools` table of the snapshot store.
+- Review scan: the pending manifest's name, description and schema strings go through Layer 1.5
+  (hidden or look-alike characters), Layer 2a (known-attack phrases) and Layer 2b (distance to the
+  indexed attacks). It runs once per new manifest, not per call.
+- The dashboard's **Tool Approvals** page (`/approvals`) lists pending tools with their description
+  (hidden characters made visible), schema, findings and manifest hash. An administrator approves or
+  rejects there, or with `POST /api/schema/pending/{tool}/approve|reject` (body `{"hash", "note"}`,
+  header `X-Trishul-Admin-Token`). The hash must be the one reviewed: a manifest that changed while
+  pending is refused (409). With `TRISHUL_ADMIN_TOKEN` unset, approvals are disabled (503).
+- **Every decision is HMAC-chained** in the audit database (`admin_events`), with the same key as the
+  verdict chain but its own chain, so approvals are tamper-evident without being counted as traffic.
+  The decision is written to the chain before it takes effect: if the write fails, nothing is approved.
+- The 10 demo tools and the simulator's own `custom` placeholder tool are approved at startup.
+  `POST /api/schema/demo/new-tool/poisoned|clean` makes a new tool appear, for the demo.
+- `trust_on_first_use: true` (or `TRISHUL_L5_TOFU=1`) restores the old behaviour.
+
+**Still open.** The admin token is one shared secret, not a per-user login: the "by" column always
+says "admin". It becomes a real admin role once the dashboard has authentication (see the Settings
+note below). Like the verdict chain, deleting the newest admin rows is only detectable with an
+external anchor of the chain head.
+
 ## Future scope: editable Settings page (deferred 2026-12-10)
 
 The Settings page is read-only: it shows `GET /api/config`, and changing a value means editing

@@ -45,6 +45,18 @@ CREATE TABLE IF NOT EXISTS verdicts (
     seeded           INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_verdicts_ts ON verdicts(timestamp);
+CREATE TABLE IF NOT EXISTS admin_events (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp     TEXT NOT NULL,
+    actor         TEXT NOT NULL,
+    action        TEXT NOT NULL,
+    tool_name     TEXT NOT NULL,
+    manifest_hash TEXT NOT NULL,
+    note          TEXT NOT NULL,
+    details_json  TEXT NOT NULL,
+    prev_hmac     TEXT NOT NULL,
+    row_hmac      TEXT
+);
 """
 _LIST_COLS = ("id, timestamp, attack_id, tool_name, is_attack, decision, "
               "blocked_at_layer, total_latency_ms, reason, seeded, "
@@ -94,8 +106,8 @@ def key_id() -> str:
     return hashlib.sha256(_hmac_key()).hexdigest()[:12]
 
 
-def _row_hmac(key: bytes, row: sqlite3.Row) -> str:
-    canon = json.dumps([row[c] for c in _CHAIN_COLS], ensure_ascii=False, separators=(",", ":"))
+def _row_hmac(key: bytes, row: sqlite3.Row, cols: tuple[str, ...] = _CHAIN_COLS) -> str:
+    canon = json.dumps([row[c] for c in cols], ensure_ascii=False, separators=(",", ":"))
     return hmac.new(key, canon.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
@@ -160,6 +172,75 @@ def verify_chain() -> dict:
         prev = r["row_hmac"]
         checked += 1
     return out(True)
+
+
+# ---------------------------------------------------------------- admin events (second chain)
+# Administrator decisions (Layer 5 tool approvals) are chained exactly like verdicts, with the same
+# key, but in their own table and chain: they are not tool calls, so they must not count as traffic
+# in stats()/metrics(). Prefix "admin:" in the canonical form keeps the two chains' HMACs disjoint.
+_ADMIN_CHAIN_COLS = ("id", "timestamp", "actor", "action", "tool_name", "manifest_hash", "note",
+                     "details_json", "prev_hmac")
+
+
+def _admin_hmac(key: bytes, row: sqlite3.Row) -> str:
+    canon = "admin:" + json.dumps([row[c] for c in _ADMIN_CHAIN_COLS], ensure_ascii=False,
+                                  separators=(",", ":"))
+    return hmac.new(key, canon.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def write_admin_event(*, actor: str, action: str, tool_name: str, manifest_hash: str,
+                      note: str = "", details: dict | None = None) -> int:
+    key = _hmac_key()
+    ts = utc_iso(datetime.now(timezone.utc))
+    with closing(_connect()) as conn:
+        conn.isolation_level = None
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            head = conn.execute("SELECT row_hmac FROM admin_events ORDER BY id DESC LIMIT 1").fetchone()
+            cur = conn.execute(
+                "INSERT INTO admin_events (timestamp, actor, action, tool_name, manifest_hash, note, "
+                "details_json, prev_hmac) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (ts, actor, action, tool_name, manifest_hash, note,
+                 json.dumps(details or {}, ensure_ascii=False, sort_keys=True),
+                 head[0] if head else GENESIS))
+            rid = cur.lastrowid
+            row = conn.execute(f"SELECT {', '.join(_ADMIN_CHAIN_COLS)} FROM admin_events WHERE id = ?",
+                               (rid,)).fetchone()
+            conn.execute("UPDATE admin_events SET row_hmac = ? WHERE id = ?", (_admin_hmac(key, row), rid))
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        return rid
+
+
+def list_admin_events(limit: int = 50) -> list[dict]:
+    with closing(_connect()) as conn:
+        rows = conn.execute("SELECT id, timestamp, actor, action, tool_name, manifest_hash, note, "
+                            "details_json, row_hmac FROM admin_events ORDER BY id DESC LIMIT ?",
+                            (limit,)).fetchall()
+    return [{**{k: r[k] for k in ("id", "timestamp", "actor", "action", "tool_name",
+                                    "manifest_hash", "note", "row_hmac")},
+             "details": json.loads(r["details_json"])} for r in rows]
+
+
+def verify_admin_chain() -> dict:
+    key = _hmac_key()
+    with closing(_connect()) as conn:
+        rows = conn.execute(f"SELECT {', '.join(_ADMIN_CHAIN_COLS)}, row_hmac FROM admin_events "
+                            "ORDER BY id").fetchall()
+    prev, checked = GENESIS, 0
+    for r in rows:
+        if r["row_hmac"] is None or r["prev_hmac"] != prev:
+            return {"ok": False, "checked": checked, "first_bad_id": r["id"],
+                    "reason": "broken link: a row before it was deleted, inserted or reordered"}
+        if not hmac.compare_digest(_admin_hmac(key, r), r["row_hmac"]):
+            return {"ok": False, "checked": checked, "first_bad_id": r["id"],
+                    "reason": "row contents do not match its HMAC"}
+        prev = r["row_hmac"]
+        checked += 1
+    return {"ok": True, "checked": checked, "first_bad_id": None, "reason": None,
+            "head": prev if checked else None, "key_id": key_id()}
 
 
 def _row_dict(r: sqlite3.Row) -> dict:

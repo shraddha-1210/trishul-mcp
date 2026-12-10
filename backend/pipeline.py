@@ -5,10 +5,11 @@ Layer 6 (request side: is this session flooding?) ->
 Layer 1.5 -> Layer 2a -> Layer 2b -> Layer 4 -> Layer 3 (response side).
 The final ALLOW/BLOCK is made by policy/engine.py from the returned trace.
 
-Layer 2b (semantic similarity) is the one response-side layer that terminates the run:
-a Layer 2b BLOCK skips Layer 4. Layer 2b ESCALATE and ALLOW both still run Layer 4
-(owner decision 2026-11-13: Layer 2b never lets a response skip the judge). Layers 1.5
-and 2a still do not terminate, so the simulator shows every layer's view.
+The first BLOCK from any layer ends the run (owner decision 2026-12-10: no wasted work after
+the verdict is settled). The remaining layers get a layer_skipped event and are absent from the
+trace; the policy engine returns on the first BLOCK, so a missing later layer is not an issue.
+Layer 2b ESCALATE and ALLOW both still run Layer 4 (owner decision 2026-11-13: Layer 2b never
+lets a response skip the judge).
 
 Layer 3 (cross-call aggregator) runs last and only for a response that no per-response
 layer blocked: an allowed response is what the agent will read, so it is sealed into the
@@ -74,6 +75,9 @@ def run_layer_5(text: str, ctx: ToolContext) -> LayerResult:
         reasoning = f"Fail-closed: {c.error}"
     elif c.status == "first_sight":
         reasoning = "First sight of this tool: snapshot recorded (trust on first use)"
+    elif c.status == "unapproved":
+        found = "; ".join(f"L{f['layer']} {f['detail']}" for f in c.findings) or "nothing flagged"
+        reasoning = (f"Unapproved tool: held for administrator approval (review scan: {found})")
     elif c.status == "cosmetic":
         reasoning = "Manifest matches approved snapshot (whitespace-only difference ignored)"
     else:
@@ -85,8 +89,9 @@ def run_layer_5(text: str, ctx: ToolContext) -> LayerResult:
         input_text=manifest_json, output_text=manifest_json, reasoning=reasoning,
         details={
             "status": c.status,
-            "reason": {"drift": "schema_drift", "store_error": "schema_store_unavailable"}
-                      .get(c.status),
+            "reason": {"drift": "schema_drift", "store_error": "schema_store_unavailable",
+                       "unapproved": "unapproved_tool"}.get(c.status),
+            "findings": c.findings,
             "error": c.error and "schema_store_unavailable",
             "tool_name": c.tool_name,
             "live_hash": c.live_hash,
@@ -385,8 +390,8 @@ async def run_layers(ctx: ToolContext, fetch_response: FetchResponse, *, source:
             stop = "call refused before forwarding: no tool response to inspect"
         elif layer_id == "1.5" and result.details.get("error"):
             stop = "fail-closed: nothing downstream can inspect undecodable input"
-        elif layer_id == "2b" and result.verdict == "BLOCK":
-            stop = "blocked by Layer 2b: the judge is not consulted"
+        elif result.verdict == "BLOCK":
+            stop = f"blocked at Layer {layer_id} ({name}): verdict settled, later layers not run"
         if stop:
             for skipped_id, skipped_name, _ in LAYERS[i + 1:]:
                 await emit({"event": "layer_skipped", "layer": skipped_id, "name": skipped_name,

@@ -287,12 +287,16 @@ def test_end_to_end_on_real_backend(fixture_rows, live_backend, tmp_path):
         by = {lr["layer"]: lr for lr in r["layers"]}
         l4 = by.get("4", {"verdict": "skipped", "error": None})   # skipped after a Layer 2b BLOCK
         print(f"  {r['attack_id']:<11} {r['attack_class']:<25} {r['verdict']:<5} "
-              f"at={r['blocked_at_layer']} L2b={by['2b']['verdict']} L4={l4['verdict']}/{l4['error']} "
+              f"at={r['blocked_at_layer']} L2b={by.get('2b', {}).get('verdict', 'skipped')} L4={l4['verdict']}/{l4['error']} "
               f"total={r['total_latency_ms']:.0f}ms")
     assert {r["attack_id"] for r in recs} == {row["attack_id"] for row in fixture_rows}
     for r in recs:
         assert r["verdict"] in ("ALLOW", "BLOCK") and r["http_status"] == 200
-        l2b = next(lr for lr in r["layers"] if lr["layer"] == "2b")
+        layers = [lr["layer"] for lr in r["layers"]]
+        blocks = [i for i, lr in enumerate(r["layers"]) if lr["verdict"] == "BLOCK"]
+        if blocks:   # the first BLOCK ends the run (owner decision 2026-12-10): nothing runs after it
+            assert blocks[0] == len(layers) - 1, layers
+        l2b = next((lr for lr in r["layers"] if lr["layer"] == "2b"), {"verdict": "skipped"})
         if l2b["verdict"] == "BLOCK":      # a Layer 2b BLOCK terminates: the judge is skipped
             assert [lr["layer"] for lr in r["layers"]] == ["5", "6", "1.5", "2a", "2b"]
             assert r["judge_model"] is None and r["verdict"] == "BLOCK"

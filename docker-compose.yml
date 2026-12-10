@@ -73,6 +73,9 @@ services:
       # compose network (not published to the host).
       TRISHUL_CORE_CERT_DIR: /certs
       TRISHUL_CORE_URL: http://core:8766
+      # Layer 5: new tools are held for admin approval (config/layer5.yaml). The approval endpoints
+      # need this token in X-Trishul-Admin-Token; unset (default) = approvals disabled.
+      TRISHUL_ADMIN_TOKEN: ${TRISHUL_ADMIN_TOKEN:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

@@ -27,9 +27,9 @@ Termination rules:
 
 - A Layer 5 BLOCK stops the run before the call is forwarded.
 - A Layer 1.5 decode error stops the run (nothing downstream can inspect the text).
-- A Layer 1.5 or Layer 2a BLOCK does not stop the run: the later layers still run so the
-  simulator shows each layer's view. The policy engine reports the earliest blocking layer.
-- **Layer 2b BLOCK terminates and skips Layer 4.**
+- **The first BLOCK from any layer stops the run** (owner decision, 2026-12-10: no wasted
+  work, and no judge call, once the verdict is settled). The later layers are reported as
+  skipped and are absent from the trace. The policy engine reports that blocking layer.
 - **Layer 2b ESCALATE runs Layer 4. Layer 2b ALLOW also runs Layer 4.** Layer 2b never lets a
   response skip the judge (owner decision, 2026-11-13). This gives up the latency saving the
   specification intended for clear ALLOWs, and keeps the judge as the defence for attacks that
