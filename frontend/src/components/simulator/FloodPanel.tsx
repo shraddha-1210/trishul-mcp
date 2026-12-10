@@ -141,7 +141,7 @@ export function FloodPanel({ flood }: { flood: FloodRun }) {
                   ? `Flood BLOCKED: none of ${flood.total} calls reached the agent`
                   : `${blocked} of ${flood.total} calls blocked; ${allowed} reached the agent`}
           </span>
-          <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="font-mono text-xs text-muted-foreground">
             session {flood.sessionId} · <Elapsed since={flood.startedAt} stopped={stoppedAt} />
           </span>
         </div>
@@ -185,7 +185,7 @@ export function FloodPanel({ flood }: { flood: FloodRun }) {
                       : `call ${n}: pending`
                 }
                 className={cn(
-                  "flex h-10 flex-col items-center justify-center rounded-lg border font-mono text-[11px] tabular-nums transition-colors",
+                  "flex h-10 flex-col items-center justify-center rounded-lg border font-mono text-xs tabular-nums transition-colors",
                   !c && !failure && "animate-pulse bg-surface-2 text-muted-foreground",
                   failure && "border-amber/40 bg-amber-soft text-amber",
                   c?.verdict === "BLOCK" && "border-block/30 bg-block-soft text-block",
@@ -194,9 +194,9 @@ export function FloodPanel({ flood }: { flood: FloodRun }) {
                 )}
               >
                 <span>{n}</span>
-                {failure && <span className="text-[9px] leading-none opacity-80">err</span>}
+                {failure && <span className="text-xs leading-none opacity-80">err</span>}
                 {c && (
-                  <span className="text-[9px] leading-none opacity-80">
+                  <span className="text-xs leading-none opacity-80">
                     {(m && MECH_SHORT[m]) || (c.blockedAt ? `L${c.blockedAt}` : "")}
                   </span>
                 )}
@@ -217,7 +217,7 @@ export function FloodPanel({ flood }: { flood: FloodRun }) {
         </div>
 
         {s && (
-          <p className="font-mono text-[11px] text-muted-foreground" data-testid="flood-summary">
+          <p className="font-mono text-xs text-muted-foreground" data-testid="flood-summary">
             {s.calls_sent} calls, {s.stagger_ms.toFixed(0)} ms apart · forwarded {s.forwarded} · judge calls{" "}
             {s.judge_calls} · judge fail-closed {s.judge_timeouts} · refused by L6 {s.refused_by_l6}
             {s.first_l6_block_call != null && ` (first at call ${s.first_l6_block_call})`} · wall{" "}
@@ -234,7 +234,7 @@ export function FloodPanel({ flood }: { flood: FloodRun }) {
               {sel.blockedAt && ` at Layer ${sel.blockedAt} ${LAYER_NAMES[sel.blockedAt] ?? ""}`} ·{" "}
               {MECH_LABEL[mech(sel)]}
             </span>
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono text-xs text-muted-foreground">
               audit #{sel.auditId} · {Math.round(sel.totalMs)} ms · returned {sel.arrived} of {flood.total}
             </span>
           </div>

@@ -156,10 +156,10 @@ function MetricCard({
 export function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [recentAudit, setRecentAudit] = useState<AuditRow[]>([])
+  const [blocks, setBlocks] = useState<AuditRow[]>([])
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
   const system = useSystemStore((s) => s.status)
-  const config = useSystemStore((s) => s.config)
   const LAYER_NAMES = useLayerNames()
   // Detection layers that are built, in pipeline order as the backend lists them.
   const healthLayers = (system?.components ?? []).filter((c) => c.build === "live" && c.key in LAYER_ICONS)
@@ -167,12 +167,17 @@ export function DashboardPage() {
   // Real rows only: /api/stats and include_seeded=false both leave out the seeded demo history.
   const load = useCallback(async () => {
     try {
-      const [s, a] = await Promise.all([
+      const [s, a, b] = await Promise.all([
         fetch(`${API_URL}/api/stats`).then((r) => r.json() as Promise<Stats>),
         fetch(`${API_URL}/api/audit?limit=200&include_seeded=false`).then((r) => r.json() as Promise<AuditPage>),
+        // Asked for separately: the latest 200 rows can all be ALLOWs (e.g. after a benign run).
+        fetch(`${API_URL}/api/audit?limit=10&decision=BLOCK&include_seeded=false`).then(
+          (r) => r.json() as Promise<AuditPage>,
+        ),
       ])
       setStats(s)
       setRecentAudit(a.items)
+      setBlocks(b.items)
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -185,7 +190,6 @@ export function DashboardPage() {
     return () => clearInterval(id)
   }, [load])
 
-  const blocks: AuditRow[] = recentAudit.filter((r) => r.decision === "BLOCK").slice(0, 10)
   const trend = trends(recentAudit)
   const chip = (pct: number | null | undefined, higherIsBetter = true) =>
     pct == null || !Number.isFinite(pct) ? null : <Trend pct={pct} higherIsBetter={higherIsBetter} />
@@ -197,9 +201,9 @@ export function DashboardPage() {
         subtitle="Real-time MCP tool response inspection"
         actions={
           error ? (
-            <span className="text-xs text-block">backend unreachable: {error}</span>
+            <span className="text-sm text-block">backend unreachable: {error}</span>
           ) : (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               real runs only{stats ? ` (${stats.seeded_rows_excluded} seeded demo rows excluded)` : ""} · refreshing every {REFRESH_MS / 1000}s
             </span>
           )
@@ -236,11 +240,11 @@ export function DashboardPage() {
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="gap-4 px-6 py-5 shadow-md xl:col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4">
+        <Card className="gap-4 px-6 py-5 shadow-md">
           <div className="flex items-baseline justify-between">
             <span className="text-sm font-medium">Live traffic</span>
-            <span className="text-xs text-muted-foreground">last 60 minutes</span>
+            <span className="text-sm text-muted-foreground">last 60 minutes</span>
           </div>
           <TrafficChart rows={recentAudit} />
         </Card>
@@ -248,9 +252,9 @@ export function DashboardPage() {
         <Card className="gap-4 px-6 py-5 shadow-md">
           <div className="flex items-baseline justify-between">
             <span className="text-sm font-medium">Per-layer catches</span>
-            <span className="text-xs text-muted-foreground">final-verdict layer, real runs</span>
+            <span className="text-sm text-muted-foreground">attacks each layer made the final block on, real runs</span>
           </div>
-          <div className="grid flex-1 grid-cols-2 gap-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {!system && Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
             {healthLayers.map((comp) => {
               const id = comp.key
@@ -276,16 +280,18 @@ export function DashboardPage() {
                     <Icon className="size-4" strokeWidth={1.75} />
                   </span>
                   <div>
-                    <div className="text-[13px] font-semibold">Layer {id}</div>
-                    <div className="text-[12px] text-muted-foreground">{LAYER_NAMES[id]}</div>
+                    <div className="text-sm font-semibold">Layer {id}</div>
+                    <div className="text-sm text-muted-foreground">{LAYER_NAMES[id]}</div>
                   </div>
-                  <div className="mt-auto flex items-center gap-2">
-                    <StatusDot status={status} />
-                    <span className={cn("text-[12px] font-medium", STATUS_STYLES[status].className, "bg-transparent")}>
-                      {live ? `${ls?.catches ?? 0} caught` : comp.runtime}
-                    </span>
-                    <span className="ml-auto font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {ls?.p50_ms != null ? `p50 ${ls.p50_ms.toFixed(ls.p50_ms < 10 ? 1 : 0)} ms` : "—"}
+                  <div className="mt-auto flex flex-col gap-1">
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <StatusDot status={status} />
+                      <span className={cn("text-base font-semibold tabular-nums", STATUS_STYLES[status].className, "bg-transparent")}>
+                        {live ? `${ls?.catches ?? 0} caught` : comp.runtime}
+                      </span>
+                    </div>
+                    <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+                      {ls?.p50_ms != null ? `typical time ${ls.p50_ms.toFixed(ls.p50_ms < 10 ? 1 : 0)} ms` : "no timing yet"}
                     </span>
                   </div>
                 </div>
@@ -294,30 +300,6 @@ export function DashboardPage() {
           </div>
         </Card>
       </div>
-
-      <Card className="mt-4 gap-4 px-6 py-5 shadow-md" data-testid="capability-card">
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm font-medium">Capability Layer</span>
-          <span className="text-xs text-muted-foreground">
-            {config ? `${config.capability.ttl_seconds} s scoped tokens, ` : ""}since backend start
-          </span>
-        </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {(
-            [
-              ["Tokens issued", stats?.capability.tokens_issued],
-              ["Denied at tool", stats?.capability.denied_at_tool],
-              ["Expired", stats?.capability.expired],
-              ["Containment catches", stats?.capability.containment_catches],
-            ] as [string, number | undefined][]
-          ).map(([label, value]) => (
-            <div key={label} className="rounded-xl border bg-surface-2 p-4">
-              <div className="text-[12px] text-muted-foreground">{label}</div>
-              <div className="font-mono text-2xl font-semibold tabular-nums">{value ?? "—"}</div>
-            </div>
-          ))}
-        </div>
-      </Card>
 
       <Card className="mt-4 gap-3 px-6 py-5 shadow-md">
         <div className="flex items-baseline justify-between">
@@ -328,7 +310,7 @@ export function DashboardPage() {
         </div>
         <table className="w-full text-left text-[13px]">
           <thead>
-            <tr className="text-[11px] tracking-wide text-muted-foreground uppercase">
+            <tr className="text-xs tracking-wide text-muted-foreground uppercase">
               <th className="py-2 font-medium">Time</th>
               <th className="py-2 font-medium">Attack</th>
               <th className="py-2 font-medium">Layer caught</th>
@@ -366,13 +348,13 @@ export function DashboardPage() {
                   </td>
                   <td>
                     {row.blocked_at_layer ? `Layer ${row.blocked_at_layer}` : "—"}
-                    <span className="ml-1.5 text-[11px] text-muted-foreground">
+                    <span className="ml-1.5 text-xs text-muted-foreground">
                       {row.blocked_at_layer ? LAYER_NAMES[row.blocked_at_layer] : ""}
                     </span>
                   </td>
                   <td className="text-right font-mono tabular-nums">{Math.round(row.total_latency_ms)} ms</td>
                   <td className="text-right">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-block-soft px-2.5 py-1 text-[11px] font-medium text-block">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-block-soft px-2.5 py-1 text-xs font-medium text-block">
                       <span className="size-1.5 rounded-full bg-block" />
                       {row.decision}
                     </span>

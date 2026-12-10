@@ -15,7 +15,7 @@ const itemActive =
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <div className="mt-6 mb-2 px-3 text-[11px] font-medium tracking-widest text-subtle-foreground uppercase">
+    <div className="mt-6 mb-2 px-3 text-xs font-medium tracking-widest text-muted-foreground uppercase">
       {children}
     </div>
   )
@@ -68,12 +68,7 @@ function RouteItem({ item }: { item: NavItem }) {
 export function Sidebar() {
   const status = useSystemStore((s) => s.status)
   const statusError = useSystemStore((s) => s.error)
-  const caps = (status?.components ?? []).map((c) => ({
-    key: c.key,
-    label: c.label,
-    status: displayStatus(c),
-    detail: c.detail,
-  }))
+  const caps = (status?.components ?? []).map((c) => ({ status: displayStatus(c) }))
   const count = (...s: DisplayStatus[]) => caps.filter((c) => s.includes(c.status)).length
 
   return (
@@ -99,32 +94,6 @@ export function Sidebar() {
         </div>
 
         <div>
-          <SectionLabel>Capabilities</SectionLabel>
-          <div className="flex flex-col gap-0.5">
-            {!status && (
-              <span className="px-3 py-2 text-xs text-muted-foreground">
-                {statusError ? `status unavailable: ${statusError}` : "loading status…"}
-              </span>
-            )}
-            {caps.map((cap) => (
-              <div
-                key={cap.key}
-                data-testid={`cap-${cap.key}`}
-                title={
-                  cap.detail ? `${STATUS_STYLES[cap.status].label}: ${cap.detail}` : STATUS_STYLES[cap.status].label
-                }
-                className={cn(itemBase, "h-9 cursor-default text-muted-foreground")}
-              >
-                <span className="truncate">{cap.label}</span>
-                <span className="ml-auto flex size-4 items-center justify-center">
-                  <StatusDot status={cap.status} />
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
           <SectionLabel>System</SectionLabel>
           <div className="flex flex-col gap-0.5">
             {SYSTEM_NAV.map((item) => (
@@ -134,7 +103,11 @@ export function Sidebar() {
         </div>
       </nav>
 
-      <div className="flex items-center gap-2 border-t px-5 py-3.5 text-xs text-muted-foreground">
+      <Link
+        to="/health"
+        title={statusError ? `status unavailable: ${statusError}` : "Open System Health"}
+        className="flex items-center gap-1.5 border-t px-5 py-3.5 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground"
+      >
         <StatusDot status="live" />
         <span>{count("live")} running</span>
         <span className="ml-2" />
@@ -143,7 +116,7 @@ export function Sidebar() {
         <span className="ml-2" />
         <StatusDot status="not_built" />
         <span>{count("not_built", "down")} red</span>
-      </div>
+      </Link>
     </aside>
   )
 }

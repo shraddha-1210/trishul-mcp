@@ -446,3 +446,16 @@ report the cost. Options, in order of cost: raise the judge timeout to 25 s (few
 slower), a faster judge runtime (GPU or quantised server), a passing Judge C (a third vote keeps
 quorum), or a larger judge B. The evaluation sends text without the tool's real description, which
 the backend supplies, so the live rate may differ.
+
+## Future scope: editable Settings page (deferred 2026-12-10)
+
+The Settings page is read-only: it shows `GET /api/config`, and changing a value means editing
+`config/*.yaml` and restarting the backend. Making it live was deferred because it needs more than a form:
+
+- **Authentication first.** The dashboard API has no login. A write endpoint would let anyone who can
+  reach port 8002 raise the block thresholds or the rate cap, which switches the firewall off.
+- **Per-layer reload.** Each layer reads its config once (`lru_cache` or at construction), so every
+  layer needs a safe reload path. Thresholds, timeouts, the rate cap and token lifetime could change
+  in place; the OCR/STT models, the FAISS index and the judge models still need a restart.
+- **Bounds and an audit trail.** Every value needs a safe range, and every change should be written
+  to the HMAC audit chain with who changed what, so a weakened setting can't go unnoticed.

@@ -32,19 +32,19 @@ function Snippet({ label, text }: { label: string; text: string }) {
   return (
     <div className="min-w-0">
       <div className="mb-1 flex items-center gap-2">
-        <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
-        <span className="font-mono text-[10px] text-muted-foreground">{text.length} chars</span>
+        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
+        <span className="font-mono text-xs text-muted-foreground">{text.length} chars</span>
         {long && (
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="text-[11px] font-medium text-brand-text hover:underline"
+            className="text-xs font-medium text-brand-text hover:underline"
           >
             {expanded ? "collapse" : "expand"}
           </button>
         )}
       </div>
-      <pre className="overflow-x-auto rounded-lg bg-surface-2 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
+      <pre className="overflow-x-auto rounded-lg bg-surface-2 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
         {visualize(shown)}
         {long && !expanded && <span className="text-muted-foreground"> …</span>}
       </pre>
@@ -71,11 +71,11 @@ function LayerDetails({ layer }: { layer: LayerResult }) {
       <div className="flex flex-col gap-2">
         {changes.length > 0 && (
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Manifest changes since approval
             </span>
             {changes.map((c) => (
-              <div key={c.summary} className="rounded-lg bg-block-soft px-3 py-1.5 font-mono text-[11px] text-block">
+              <div key={c.summary} className="rounded-lg bg-block-soft px-3 py-1.5 font-mono text-xs text-block">
                 {c.summary}
               </div>
             ))}
@@ -114,7 +114,7 @@ function LayerDetails({ layer }: { layer: LayerResult }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap gap-1.5">
           {patterns.map((p) => (
-            <span key={p} className="rounded-md bg-block-soft px-2 py-0.5 font-mono text-[11px] text-block">
+            <span key={p} className="rounded-md bg-block-soft px-2 py-0.5 font-mono text-xs text-block">
               {p}
             </span>
           ))}
@@ -228,31 +228,35 @@ function TraceRow({ layer }: { layer: LayerResult }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         data-testid={`trace-row-${layer.layer}`}
-        className="flex w-full items-center gap-3 px-1 py-3 text-left transition-colors hover:bg-surface-2/60"
+        className="flex w-full flex-col gap-1 px-1 py-3 text-left transition-colors hover:bg-surface-2/60"
       >
-        <ChevronRight
-          className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
-        />
-        <span className="w-24 shrink-0 font-mono text-xs">
-          {layer.layer === "cap" ? "Capability" : `Layer ${layer.layer}`}
+        <span className="flex w-full items-center gap-3">
+          <ChevronRight
+            className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+          />
+          <span className="shrink-0 font-mono text-xs">
+            {layer.layer === "cap" ? "Capability" : `Layer ${layer.layer}`}
+          </span>
+          <span className="min-w-0 truncate text-xs text-muted-foreground">{layer.name}</span>
+          <span
+            className={cn(
+              "ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
+              blocked
+                ? "bg-block-soft text-block"
+                : escalated
+                  ? "bg-amber-soft text-amber"
+                  : "bg-allow-soft text-allow",
+            )}
+          >
+            {layer.verdict}
+          </span>
+          <span className="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums">
+            {layer.latency_ms < 1 ? layer.latency_ms.toFixed(2) : Math.round(layer.latency_ms)} ms
+          </span>
         </span>
-        <span className="w-24 shrink-0 text-xs text-muted-foreground">{layer.name}</span>
-        <span
-          className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-            blocked
-              ? "bg-block-soft text-block"
-              : escalated
-                ? "bg-amber-soft text-amber"
-                : "bg-allow-soft text-allow",
-          )}
-        >
-          {layer.verdict}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{layer.reasoning}</span>
-        <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-          {layer.latency_ms < 1 ? layer.latency_ms.toFixed(2) : Math.round(layer.latency_ms)} ms
-        </span>
+        {layer.reasoning && (
+          <span className="pl-7 text-xs break-words text-muted-foreground">{layer.reasoning}</span>
+        )}
       </button>
 
       <AnimatePresence initial={false}>
@@ -288,14 +292,17 @@ function TraceRow({ layer }: { layer: LayerResult }) {
 function SkippedRow({ layerId, reason }: { layerId: string; reason?: string }) {
   const LAYER_NAMES = useLayerNames()
   return (
-    <div className="flex items-center gap-3 border-b px-1 py-3 last:border-b-0 opacity-55">
-      <MinusCircle className="size-4 shrink-0 text-muted-foreground" />
-      <span className="w-24 shrink-0 font-mono text-xs">Layer {layerId}</span>
-      <span className="w-24 shrink-0 text-xs text-muted-foreground">{LAYER_NAMES[layerId]}</span>
-      <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-        SKIPPED
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{reason}</span>
+    <div className="flex flex-col gap-1 border-b px-1 py-3 last:border-b-0 opacity-80">
+      <div className="flex items-center gap-3">
+        <MinusCircle className="size-4 shrink-0 text-muted-foreground" />
+        <span className="shrink-0 font-mono text-xs">Layer {layerId}</span>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">{LAYER_NAMES[layerId]}</span>
+        <span className="ml-auto shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          SKIPPED
+        </span>
+        <span className="w-16 shrink-0" />
+      </div>
+      {reason && <span className="pl-7 text-xs break-words text-muted-foreground">{reason}</span>}
     </div>
   )
 }

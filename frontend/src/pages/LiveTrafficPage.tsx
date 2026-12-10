@@ -109,7 +109,7 @@ export function LiveTrafficPage() {
               key={k}
               onClick={() => toggle(k)}
               className={cn(
-                "rounded-full border px-2.5 py-1 font-mono text-[11px] transition-opacity",
+                "rounded-full border px-2.5 py-1 font-mono text-xs transition-opacity",
                 KIND_STYLE[k],
                 hidden.has(k) && "opacity-35 line-through",
               )}
@@ -126,7 +126,7 @@ export function LiveTrafficPage() {
         <div className="max-h-[640px] overflow-y-auto rounded-xl border" data-testid="live-feed">
           <table className="w-full text-left text-[12.5px]">
             <thead className="sticky top-0 bg-card">
-              <tr className="text-[11px] tracking-wide text-muted-foreground uppercase">
+              <tr className="text-xs tracking-wide text-muted-foreground uppercase">
                 <th className="px-3 py-2 font-medium">Time</th>
                 <th className="px-3 py-2 font-medium">Event</th>
                 <th className="px-3 py-2 font-medium">Run</th>
@@ -155,16 +155,16 @@ export function LiveTrafficPage() {
                   <tr key={e.seq} className={cn("border-t align-top", e.event === "verdict" && "bg-surface-2/60")}>
                     <td className="px-3 py-2 font-mono whitespace-nowrap text-muted-foreground tabular-nums">{timeOf(e)}</td>
                     <td className="px-3 py-2">
-                      <span className={cn("rounded px-1.5 py-0.5 font-mono text-[11px]", KIND_STYLE[e.event])}>{e.event}</span>
+                      <span className={cn("rounded px-1.5 py-0.5 font-mono text-xs", KIND_STYLE[e.event])}>{e.event}</span>
                     </td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-subtle-foreground">{e.run_id?.slice(0, 8) ?? "—"}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-subtle-foreground">{e.run_id?.slice(0, 8) ?? "—"}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{e.attack_id ?? "—"}</td>
                     <td className="max-w-[460px] px-3 py-2 text-muted-foreground">
                       <span className="line-clamp-2">{describe(e, layerNames)}</span>
                     </td>
                     <td className="px-3 py-2 text-right">
                       {verdict && (
-                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", verdictTone(verdict))}>
+                        <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", verdictTone(verdict))}>
                           {verdict}
                         </span>
                       )}

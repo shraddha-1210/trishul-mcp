@@ -66,21 +66,22 @@ function nodeState(def: NodeDef, run: RunState | null): { state: NodeState; late
   return { state: live?.state ?? "idle", latency: live?.latencyMs }
 }
 
+/** Vertical link between two nodes; fills and carries a dot when the next node starts. */
 function Connector({ active, done }: { active: boolean; done: boolean }) {
   return (
-    <div className="relative mt-6 h-0.5 min-w-4 flex-1 overflow-hidden rounded-full bg-border">
+    <div className="relative ml-[17px] h-4 w-0.5 overflow-hidden rounded-full bg-border">
       <motion.div
-        className="absolute inset-y-0 left-0 bg-brand/70"
-        initial={{ width: "0%" }}
-        animate={{ width: done || active ? "100%" : "0%" }}
+        className="absolute inset-x-0 top-0 bg-brand/70"
+        initial={{ height: "0%" }}
+        animate={{ height: done || active ? "100%" : "0%" }}
         transition={{ duration: 0.45, ease: "easeInOut" }}
       />
       <AnimatePresence>
         {active && (
           <motion.span
-            className="absolute top-1/2 size-2 -translate-y-1/2 rounded-full bg-brand shadow-[0_0_8px_var(--accent-brand)]"
-            initial={{ left: "0%" }}
-            animate={{ left: "100%" }}
+            className="absolute left-1/2 size-2 -translate-x-1/2 rounded-full bg-brand shadow-[0_0_8px_var(--accent-brand)]"
+            initial={{ top: "0%" }}
+            animate={{ top: "100%" }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.55, ease: "easeInOut" }}
           />
@@ -90,18 +91,20 @@ function Connector({ active, done }: { active: boolean; done: boolean }) {
   )
 }
 
+/** Top-to-bottom pipeline: one row per node (ring, name, latency), so it never overflows sideways. */
 export function Pipeline({ run }: { run: RunState | null }) {
   const states = NODES.map((n) => nodeState(n, run))
 
   return (
-    <div className="flex items-start" data-testid="pipeline">
+    <div className="flex flex-col" data-testid="pipeline">
       {NODES.map((def, i) => {
         const { state, latency } = states[i]
         const Icon = def.icon
         const pulsing = state === "running"
+        const skipped = state === "skipped"
         return (
-          <div key={def.key} className="flex flex-1 items-start last:flex-none">
-            <div className="flex w-[72px] shrink-0 flex-col items-center gap-1.5">
+          <div key={def.key} className="flex flex-col">
+            <div className="flex items-center gap-3">
               <motion.div
                 data-testid={`node-${def.key}`}
                 data-state={state}
@@ -113,28 +116,25 @@ export function Pipeline({ run }: { run: RunState | null }) {
                       : { scale: 1 }
                 }
                 transition={
-                  pulsing
-                    ? { duration: 1.2, repeat: Infinity, ease: "easeInOut" }
-                    : { duration: 0.3, ease: "easeOut" }
+                  pulsing ? { duration: 1.2, repeat: Infinity, ease: "easeInOut" } : { duration: 0.3, ease: "easeOut" }
                 }
                 className={cn(
-                  "flex size-12 items-center justify-center rounded-full border-2 transition-colors duration-300",
+                  "flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-300",
                   RING[state],
                 )}
               >
-                <Icon className="size-5" strokeWidth={1.75} />
+                <Icon className="size-4" strokeWidth={1.75} />
               </motion.div>
-              <span
-                className={cn(
-                  "text-xs font-medium",
-                  state === "skipped" ? "text-muted-foreground/50" : "text-foreground",
-                )}
-              >
-                {def.label}
-              </span>
-              {def.sub && <span className="text-[10px] text-muted-foreground">{def.sub}</span>}
-              <span className="h-4 font-mono text-[10px] text-muted-foreground tabular-nums">
-                {state === "skipped"
+              <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                <span
+                  className={cn("text-sm font-medium", skipped ? "text-muted-foreground/50" : "text-foreground")}
+                >
+                  {def.label}
+                </span>
+                {def.sub && <span className="truncate text-sm text-muted-foreground">{def.sub}</span>}
+              </div>
+              <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                {skipped
                   ? "skipped"
                   : latency !== undefined
                     ? `${latency < 1 ? latency.toFixed(2) : Math.round(latency)} ms`

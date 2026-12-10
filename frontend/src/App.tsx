@@ -7,6 +7,7 @@ import { LiveTrafficPage } from "@/pages/LiveTrafficPage"
 import { NotFoundPage } from "@/pages/NotFoundPage"
 import { SettingsPage } from "@/pages/SettingsPage"
 import { SimulatorPage } from "@/pages/SimulatorPage"
+import { SystemHealthPage } from "@/pages/SystemHealthPage"
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="simulate" element={<SimulatorPage />} />
         <Route path="live" element={<LiveTrafficPage />} />
         <Route path="audit" element={<AuditLogPage />} />
+        <Route path="health" element={<SystemHealthPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

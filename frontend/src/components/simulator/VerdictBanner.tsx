@@ -39,7 +39,7 @@ export function VerdictBanner({ result }: { result: SimulateResponse }) {
         <div className="min-w-0 flex-1">
           <h3 className={cn("text-base font-semibold", blocked ? "text-block" : "text-allow")}>{title}</h3>
           <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">{result.reason}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs text-muted-foreground tabular-nums">
             <span>
               Trishul <span className="text-foreground">{ms(result.total_latency_ms)}</span>
             </span>

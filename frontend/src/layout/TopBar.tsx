@@ -95,7 +95,7 @@ export function TopBar() {
             >
               <Bell strokeWidth={1.75} />
               {alerts.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-block text-[10px] font-semibold text-white tabular-nums">
+                <span className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-block text-xs font-semibold text-white tabular-nums">
                   {alerts.length}
                 </span>
               )}

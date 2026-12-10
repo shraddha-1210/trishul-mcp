@@ -1,4 +1,4 @@
-import { Gauge, type LucideIcon, Radio, ScrollText, Settings, Swords } from "lucide-react"
+import { Activity, Gauge, type LucideIcon, Radio, ScrollText, Settings, Swords } from "lucide-react"
 
 export interface NavItem {
   label: string
@@ -13,6 +13,7 @@ export const MAIN_NAV: NavItem[] = [
 ]
 
 export const SYSTEM_NAV: NavItem[] = [
+  { label: "System Health", to: "/health", icon: Activity },
   { label: "Audit Log", to: "/audit", icon: ScrollText },
   { label: "Settings", to: "/settings", icon: Settings },
 ]
@@ -23,5 +24,6 @@ export const PAGE_TITLES: Record<string, string> = {
   "/simulate": "Attack Simulator",
   "/live": "Live Traffic",
   "/audit": "Audit Log",
+  "/health": "System Health",
   "/settings": "Settings",
 }

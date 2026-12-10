@@ -41,25 +41,25 @@ export function AttackCard({
             <Icon className="size-4.5" strokeWidth={1.75} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h3 className="truncate text-sm font-semibold">{attack.name}</h3>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="text-sm font-semibold">{attack.name}</h3>
               <span
                 className={cn(
-                  "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
+                  "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium capitalize",
                   SEVERITY_CLASS[attack.severity] ?? "bg-surface-2 text-muted-foreground",
                 )}
               >
                 {attack.severity}
               </span>
             </div>
-            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{attack.tool_name}</p>
+            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{attack.tool_name}</p>
           </div>
         </div>
 
         <p className="text-[13px] leading-relaxed text-muted-foreground">{attack.description}</p>
 
         <div className="flex items-center justify-between pt-1">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             Live call to the {toolLabel(attack.tool_name)} MCP tool
             {attack.mode === "flood" && ` · ${attack.steps} concurrent calls, one session`}
             {attack.mode === "session" && ` · ${attack.steps} calls in one session`}

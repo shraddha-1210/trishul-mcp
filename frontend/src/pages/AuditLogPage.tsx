@@ -74,7 +74,7 @@ function TraceDetail({ id }: { id: number }) {
           <span
             key={`${l.layer}-${i}`}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium",
+              "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium",
               l.verdict === "BLOCK" ? "bg-block-soft text-block" : l.verdict === "ESCALATE" ? "bg-amber-soft text-amber" : "bg-allow-soft text-allow",
             )}
           >
@@ -158,7 +158,7 @@ export function AuditLogPage() {
         <VerifyBadge v={verify} loading={verifying} onVerify={runVerify} />
 
         <div className="flex flex-wrap items-end gap-3 border-t pt-4">
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Attack
             <select className={selectCls} value={filters.attackId} onChange={(e) => set("attackId", e.target.value)}>
               <option value="">all</option>
@@ -169,7 +169,7 @@ export function AuditLogPage() {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Verdict
             <select className={selectCls} value={filters.decision} onChange={(e) => set("decision", e.target.value as Filters["decision"])}>
               <option value="">all</option>
@@ -177,11 +177,11 @@ export function AuditLogPage() {
               <option value="ALLOW">ALLOW</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             From
             <Input type="date" className="h-8 w-40" value={filters.since} onChange={(e) => set("since", e.target.value)} />
           </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             To
             <Input type="date" className="h-8 w-40" value={filters.until} onChange={(e) => set("until", e.target.value)} />
           </label>
@@ -196,7 +196,7 @@ export function AuditLogPage() {
 
         <table className="w-full text-left text-[13px]">
           <thead>
-            <tr className="text-[11px] tracking-wide text-muted-foreground uppercase">
+            <tr className="text-xs tracking-wide text-muted-foreground uppercase">
               <th className="py-2 font-medium">#</th>
               <th className="py-2 font-medium">Time (local)</th>
               <th className="py-2 font-medium">Attack / tool</th>
@@ -249,17 +249,17 @@ function FragmentRow({ row, open, onToggle }: { row: AuditRowChained; open: bool
         <td>
           <div className="leading-tight">
             <span className="font-semibold">{row.attack_id}</span>
-            {row.seeded && <span className="ml-2 rounded bg-amber-soft px-1.5 py-0.5 text-[10px] font-medium text-amber">seeded</span>}
+            {row.seeded && <span className="ml-2 rounded bg-amber-soft px-1.5 py-0.5 text-xs font-medium text-amber">seeded</span>}
             <div className="text-[12px] text-subtle-foreground">{row.tool_name}</div>
           </div>
         </td>
         <td>
           {row.blocked_at_layer ? `Layer ${row.blocked_at_layer}` : "—"}
-          <span className="ml-1.5 text-[11px] text-muted-foreground">{row.blocked_at_layer ? LAYER_NAMES[row.blocked_at_layer] : ""}</span>
+          <span className="ml-1.5 text-xs text-muted-foreground">{row.blocked_at_layer ? LAYER_NAMES[row.blocked_at_layer] : ""}</span>
         </td>
         <td className="text-right font-mono tabular-nums">{Math.round(row.total_latency_ms)} ms</td>
         <td className="text-right">
-          <span className={cn("inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium", block ? "bg-block-soft text-block" : "bg-allow-soft text-allow")}>
+          <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-medium", block ? "bg-block-soft text-block" : "bg-allow-soft text-allow")}>
             {row.decision}
           </span>
         </td>

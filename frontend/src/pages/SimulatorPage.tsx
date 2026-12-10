@@ -127,7 +127,7 @@ export function SimulatorPage() {
         actions={<ConnectionDot connected={connected} />}
       />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_3fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(320px,1fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-3">
           {loadError && (
             <Card className="gap-1 px-5 py-4 text-sm shadow-md">
@@ -155,16 +155,16 @@ export function SimulatorPage() {
               ))}
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {flood ? (
             <FloodPanel flood={flood} />
           ) : (
-            <>
-              <Card className="gap-6 px-6 py-6 shadow-md">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Pipeline</span>
+            <div className="flex flex-col gap-4 md:flex-row md:items-start">
+              <Card className="w-full shrink-0 gap-5 px-5 py-5 shadow-md md:sticky md:top-4 md:w-[250px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="shrink-0 text-sm font-medium">Pipeline</span>
                   {run && (
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="truncate font-mono text-xs text-muted-foreground" title={run.runId ?? undefined}>
                       {run.runId ? `run ${run.runId}` : "starting…"}
                     </span>
                   )}
@@ -172,17 +172,19 @@ export function SimulatorPage() {
                 <Pipeline run={run} />
               </Card>
 
-              {run?.result ? (
-                <>
-                  <VerdictBanner result={run.result} />
-                  <TracePanel run={run} />
-                </>
-              ) : (
-                <Card className="items-center justify-center px-6 py-14 text-sm text-muted-foreground shadow-md">
-                  {firing ? "Inspecting…" : "Fire an attack to see the verdict"}
-                </Card>
-              )}
-            </>
+              <div className="flex min-w-0 flex-1 flex-col gap-4">
+                {run?.result ? (
+                  <>
+                    <VerdictBanner result={run.result} />
+                    <TracePanel run={run} />
+                  </>
+                ) : (
+                  <Card className="items-center justify-center px-6 py-14 text-sm text-muted-foreground shadow-md">
+                    {firing ? "Inspecting…" : "Fire an attack to see the verdict"}
+                  </Card>
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>
