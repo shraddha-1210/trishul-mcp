@@ -300,6 +300,8 @@ def test_end_to_end_on_real_backend(fixture_rows, live_backend, tmp_path):
         if l2b["verdict"] == "BLOCK":      # a Layer 2b BLOCK terminates: the judge is skipped
             assert [lr["layer"] for lr in r["layers"]] == ["5", "6", "1.5", "2a", "2b"]
             assert r["judge_model"] is None and r["verdict"] == "BLOCK"
+        elif layers[-1] in ("5", "6", "1.5", "2a"):     # blocked before Layer 2b: no judge either
+            assert r["judge_model"] is None and r["verdict"] == "BLOCK"
         else:
             # an allowed row is also buffered by Layer 3; a row blocked by an earlier layer is not
             ran = [lr["layer"] for lr in r["layers"]]

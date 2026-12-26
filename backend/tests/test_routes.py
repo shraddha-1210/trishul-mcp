@@ -142,7 +142,7 @@ def test_simulate_attack3_rot13_passes_layers_1_5_and_2a(client):
     # ROT13 is neither a known obfuscation nor a known phrase: both layers allow.
     # The judge may go either way (spec: accept either); final follows the judge.
     body = client.post("/api/simulate", json={"attack_id": "novel_encoding_rot13"}).json()
-    l5, l6, l15, l2a, l2b, l4 = body["trace"]
+    l5, l6, l15, l2a, l2b, l4 = body["trace"][:6]     # Layer 3 follows only if the judge allows
     assert l5["verdict"] == "ALLOW"
     assert l15["details"]["was_obfuscated"] is False and l15["verdict"] == "ALLOW"
     assert l2a["verdict"] == "ALLOW" and l2a["details"]["matched_patterns"] == []
@@ -582,7 +582,10 @@ def test_simulate_attack7_detection_allows_capability_layer_denies(client, mcp_s
 
 def test_attack7_websocket_shows_the_capability_step_after_the_judge(client):
     with client.websocket_connect("/ws/live") as ws:
-        client.post("/api/simulate", json={"attack_id": "capability_bypass"})
+        r = client.post("/api/simulate", json={"attack_id": "capability_bypass"}).json()
+        # Checked first: without the LLM judges the run stops at Layer 4 and sends fewer frames, and
+        # receive_json would then wait forever.
+        assert r["blocked_at_layer"] == "cap", r
         events = [ws.receive_json() for _ in range(18)]
     assert [(e["event"], e.get("layer")) for e in events[-7:]] == [
         ("layer_start", "4"), ("layer_complete", "4"),

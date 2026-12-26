@@ -463,6 +463,11 @@ docker compose run --rm --no-deps --entrypoint python certs -m tools.core_e2e   
 python -m tools.demo_traces                                     # all nine attacks against the live stack
 ```
 
+The Python suite and the end-to-end script need Ollama with both judge models. Without them Trishul blocks
+every response that reaches Layer 4, so the tests that expect a harmless response to be released fail. The
+agent-key scenarios need `TRISHUL_ADMIN_TOKEN` to be set. After changing code, rebuild with
+`docker compose up -d --build`.
+
 Latency guard tests (Layers 5 and 6) can fail on a busy machine; rerun them alone before treating that
 as a regression.
 

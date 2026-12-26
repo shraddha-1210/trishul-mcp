@@ -426,6 +426,9 @@ budget). Still fails closed. Under heavy load (judges busy, Docker builds) OCR c
 
 ### Layer 0 measured (Docker, 2026-12-07)
 - tools/core_e2e.py: 11/11 scenarios pass with a real MCP client (eval/results/final_submission/core_e2e.txt).
+- After the network change and agent identities (2026-12-27, judges not running): 16/20
+  (core_e2e_20261227_no_judges.txt). The 4 failures are the calls that expect a harmless response to be
+  released, which needs a judge vote. Not yet rerun with the judges on.
 - Core overhead over 16 tool calls: p50 0.032 ms, p95 0.254 ms, p99 1.314 ms (spec: < 0.5 / 1 / 2 ms).
   n is small; not measured under concurrent agent load.
 
