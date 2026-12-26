@@ -152,3 +152,44 @@ def test_agent_key_authorizes_only_listed_tools(api, agent):
         with pytest.raises(auth.AuthError) as e:
             auth.authorize_key(key, tool)
         assert e.value.status == status
+
+
+# ---------------------------------------------------------------- revocation
+
+def revoke(api, agent_id, headers=ADMIN):
+    return api.post("/api/auth/revoke", headers=headers, json={"agent_id": agent_id, "note": "key leaked"})
+
+
+def test_revoked_agent_is_refused_on_both_paths_and_others_are_not(api, agent):
+    kp, reg = agent
+    other = register(api, KeyPair.generate()).json()
+    assert api.post("/api/auth/token", json=signed(kp, reg["agent_id"])).status_code == 200
+    assert auth.authorize_key(reg["agent_key"], TOOL)
+
+    assert revoke(api, reg["agent_id"]).status_code == 200
+    r = api.post("/api/auth/token", json=signed(kp, reg["agent_id"]))
+    assert (r.status_code, reason(r)) == (401, "agent_auth_failed")
+    with pytest.raises(auth.AuthError) as e:
+        auth.authorize_key(reg["agent_key"], TOOL)
+    assert e.value.status == 401
+    assert auth.authorize_key(other["agent_key"], TOOL).agent_id == other["agent_id"]
+
+    ev = db.list_admin_events()[0]
+    assert (ev["action"], ev["tool_name"]) == ("agent_revoke", reg["agent_id"]) and "key leaked" in ev["note"]
+    assert db.verify_admin_chain()["ok"]
+    assert revoke(api, reg["agent_id"]).status_code == 404
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-Trishul-Admin-Token": "wrong"}])
+def test_only_the_admin_can_list_or_revoke(api, agent, headers):
+    _, reg = agent
+    assert revoke(api, reg["agent_id"], headers).status_code == 401
+    assert api.get("/api/auth/agents", headers=headers).status_code == 401
+    assert auth.authorize_key(reg["agent_key"], TOOL)         # still registered
+
+
+def test_agent_list_shows_allow_lists_but_no_keys(api, agent):
+    kp, reg = agent
+    r = api.get("/api/auth/agents", headers=ADMIN)
+    assert [(a["agent_id"], a["allowed_tools"]) for a in r.json()["agents"]] == [(reg["agent_id"], [TOOL])]
+    assert reg["agent_key"] not in r.text and auth._hash(reg["agent_key"]) not in r.text

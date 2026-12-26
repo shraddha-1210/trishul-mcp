@@ -303,8 +303,8 @@ export function ApprovalsPage() {
                 <td className="px-4 py-2 tabular-nums">{e.id}</td>
                 <td className="px-4 py-2 whitespace-nowrap">{when(e.timestamp)}</td>
                 <td className="px-4 py-2 font-mono">{e.tool_name}</td>
-                <td className={cn("px-4 py-2 font-medium", e.action === "tool_reject" ? "text-block" : "text-allow")}>
-                  {e.action === "agent_register" ? "agent registered" : e.action === "tool_approve" ? "approved" : "rejected"}
+                <td className={cn("px-4 py-2 font-medium", e.action === "tool_reject" || e.action === "agent_revoke" ? "text-block" : "text-allow")}>
+                  {e.action === "agent_register" ? "agent registered" : e.action === "agent_revoke" ? "agent revoked" : e.action === "tool_approve" ? "approved" : "rejected"}
                 </td>
                 <td className="px-4 py-2">{e.actor}</td>
                 <td className="px-4 py-2 break-words">{e.note || "—"}</td>

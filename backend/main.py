@@ -37,7 +37,7 @@ from workers.layer5_schema import layer as schema_layer
 from workers.layer6_anomaly import layer as anomaly_layer
 from backend import mcp_client
 from backend.pipeline import Fetched, ToolContext, run_layers
-from backend.schemas import (AgentRegister, AgentTokenRequest, AttackInfo, SchemaDecision, AuditDetail,
+from backend.schemas import (AgentRegister, AgentRevoke, AgentTokenRequest, AttackInfo, SchemaDecision, AuditDetail,
                              AuditPage, AuditVerify, FloodCall, FloodError, FloodRequest, FloodResponse,
                              LayerResult, Metrics, SimulateRequest, SimulateResponse, Stats)
 from workers.layer2a_patterns.layer import DEFAULT_PATTERNS as PATTERN_FILE, load_patterns
@@ -564,6 +564,31 @@ def auth_register(body: AgentRegister, x_trishul_admin_token: str | None = Heade
     log.warning("agent registered: %s (%s), %d allowed tools", a.agent_id, a.name, len(a.allowed_tools))
     return {"agent_id": a.agent_id, "agent_key": reg.agent_key, "allowed_tools": list(a.allowed_tools),
             "expires_at": a.expires_at}
+
+
+@app.get("/api/auth/agents")
+def auth_agents(x_trishul_admin_token: str | None = Header(default=None)) -> dict:
+    """Registered agents and their allow-lists. Never the agent keys: only their hashes are stored."""
+    _require_admin(x_trishul_admin_token)
+    return {"agents": [{"agent_id": a.agent_id, "name": a.name, "allowed_tools": list(a.allowed_tools),
+                        "expires_at": a.expires_at} for a in agent_auth.list_agents()]}
+
+
+@app.post("/api/auth/revoke")
+def auth_revoke(body: AgentRevoke, x_trishul_admin_token: str | None = Header(default=None)) -> dict:
+    """Remove an agent: its key and its signed requests are refused from the next call on. Written to
+    the admin HMAC chain first, like a registration."""
+    by = _require_admin(x_trishul_admin_token)
+    a = agent_auth.get(body.agent_id)
+    if a is None:
+        raise HTTPException(404, "no such agent")
+    db.write_admin_event(actor=by, action="agent_revoke", tool_name=a.agent_id,
+                         manifest_hash=capability_keys.key_id(capability_keys.load_public_pem(a.public_pem)),
+                         note=f"{a.name}: {body.note}"[:500] if body.note else a.name,
+                         details={"allowed_tools": list(a.allowed_tools)})
+    agent_auth.revoke(a.agent_id)
+    log.warning("agent revoked: %s (%s)", a.agent_id, a.name)
+    return {"agent_id": a.agent_id, "revoked": True}
 
 
 @app.post("/api/auth/token")

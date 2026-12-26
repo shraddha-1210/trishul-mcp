@@ -15,6 +15,9 @@ Two ways to authenticate, one allow-list:
                   precheck checks it here and mints the one-use capability token itself, so the
                   client never holds one.
 
+Revoking an agent deletes its registration, so both ways stop working at the next request; a token
+already issued lives out its 30 s. The admin HMAC chain keeps the history.
+
 Registrations live in SQLite at TRISHUL_AUTH_DB. The agent key is stored only as a SHA-256 hash
 (it is 256 random bits, so a slow password hash adds nothing). Any store error propagates: no
 identity, no token.
@@ -118,11 +121,29 @@ def save(reg: Registration, now: float | None = None) -> None:
                       json.dumps(a.allowed_tools), time.time() if now is None else now, a.expires_at))
 
 
+def _agent(r: sqlite3.Row) -> Agent:
+    return Agent(r["agent_id"], r["name"], r["public_pem"], tuple(json.loads(r["allowed_json"])), r["expires_at"])
+
+
 def _find(column: str, value: str) -> Agent | None:
     with closing(_connect()) as conn:
         r = conn.execute(f"SELECT * FROM agents WHERE {column} = ?", (value,)).fetchone()
-    return None if r is None else Agent(r["agent_id"], r["name"], r["public_pem"],
-                                        tuple(json.loads(r["allowed_json"])), r["expires_at"])
+    return None if r is None else _agent(r)
+
+
+def get(agent_id: str) -> Agent | None:
+    return _find("agent_id", agent_id)
+
+
+def list_agents() -> list[Agent]:
+    with closing(_connect()) as conn:
+        return [_agent(r) for r in conn.execute("SELECT * FROM agents ORDER BY created_at DESC")]
+
+
+def revoke(agent_id: str) -> bool:
+    """Delete the registration. False if there was none."""
+    with closing(_connect()) as conn, conn:
+        return conn.execute("DELETE FROM agents WHERE agent_id = ?", (agent_id,)).rowcount == 1
 
 
 def _authorize(agent: Agent, tool_name: str, now: float) -> Agent:

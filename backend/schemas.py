@@ -13,6 +13,11 @@ class AgentRegister(BaseModel):
     ttl_days: float = Field(default=30, gt=0, le=365)
 
 
+class AgentRevoke(BaseModel):
+    agent_id: str = Field(min_length=1, max_length=100)
+    note: str = Field(default="", max_length=500)
+
+
 class AgentTokenRequest(BaseModel):
     agent_id: str = Field(min_length=1, max_length=100)
     tool_name: str = Field(min_length=1, max_length=256)
