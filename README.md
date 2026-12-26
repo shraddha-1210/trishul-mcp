@@ -33,7 +33,7 @@ a tamper-evident audit log and shown live in a web dashboard. Everything runs lo
 fail closed: errors and timeouts end in a BLOCK, with one exception in the judge panel
 ([how the judges decide](#5-how-the-judges-decide)).
 
-**Contents:** [Results](#results) · [Architecture](#architecture) · [Step by step](#how-it-works-step-by-step) · [Screenshots](#screenshots) · [Uses](#where-it-can-be-used) · [Quick start](#quick-start) · [Tests](#tests) · [Limitations](#limitations) · [Future scope](#future-scope)
+**Contents:** [Results](#results) · [Where it sits](#where-trishul-sits) · [Architecture](#architecture) · [Step by step](#how-it-works-step-by-step) · [Screenshots](#screenshots) · [Uses](#where-it-can-be-used) · [Quick start](#quick-start) · [Tests](#tests) · [Limitations](#limitations) · [Future scope](#future-scope)
 
 ## Results
 
@@ -60,6 +60,49 @@ The main numbers, on held-out data that was frozen before tuning. Full tables an
 | Capability bypass: follow-on call to an unscoped tool | Capability layer (HTTP 403) |
 | Instruction hidden in an image | Layer 1 OCR, then Layer 2a |
 | Instruction hidden in a voicemail | Layer 1 speech-to-text, then Layer 2a |
+
+## Where Trishul sits
+
+Trishul is a **separate gateway between the agent and the tool servers, run by whoever owns the agent**.
+It is not inside the agent, because the agent is what gets tricked. It is not run by the tool server's
+owner, because the tool server may be the attacker.
+
+```mermaid
+flowchart LR
+    subgraph ORG["Agent owner's network"]
+        direction LR
+        AG["<b>AI agent</b><br/>can be tricked"]
+        TR["<b>Trishul</b><br/>separate service,<br/>enforces the verdict"]
+        AG <-->|"the only route<br/>to any tool"| TR
+    end
+    subgraph TOOLS["Tool side: not trusted"]
+        direction LR
+        MS["<b>MCP server</b><br/>verifies tokens<br/>if you own it"] <--> D[("Web pages, issues,<br/>emails, files")]
+    end
+    TR <-->|"raw calls<br/>and responses"| MS
+    AG -.-x|"direct access:<br/>blocked by the network"| MS
+
+    classDef tr fill:#1f6feb,stroke:#1f6feb,color:#ffffff
+    classDef ag fill:#9a6700,stroke:#9a6700,color:#ffffff
+    class TR tr
+    class AG ag
+```
+
+| Part | Who runs it | What it must do |
+|---|---|---|
+| **Agent** | You | Connect to Trishul (`http://localhost:8766/mcp`) and send a fresh capability token with each call |
+| **Token issuer** | You | Request a token per call from Trishul's mTLS worker API and hand it to the agent |
+| **Trishul** | You, as its own service | Check the call, forward it, check the response, record the verdict |
+| **Network rules** | You | Let only Trishul reach the tool servers |
+| **Tool server** | You or a third party | Nothing for detection. Verifying the token there adds single use, and refuses calls that carry no token |
+
+**What this placement depends on**
+- **The network rule is required.** An agent that can reach a tool server directly skips every check. In the
+  Docker setup the tool server has no host port and sits on a private network, so agents can reach only Trishul.
+- **Clients need a token issuer.** An off-the-shelf MCP client with no token, or with one fixed token, is
+  refused. Today Trishul fits custom agents whose launcher can request tokens. Removing this step is the
+  first item in [Future scope](#future-scope).
+- **It covers tool calls and tool responses only,** not what the user types or what the model finally answers.
 
 ## Architecture
 
@@ -333,7 +376,8 @@ marks Layer 4 as down. The judge verdict in the audit log is from an earlier run
 ## Where it can be used
 
 Trishul is meant for agents that read content someone else can write. These are target uses: so far it has
-been tested only with the bundled mock MCP server.
+been tested only with the bundled mock MCP server, and each one needs the token issuer and network rule
+described in [Where Trishul sits](#where-trishul-sits).
 
 | Use | What could go wrong | What helps |
 |---|---|---|
@@ -375,7 +419,8 @@ before starting. Without it, approvals are disabled and new tools stay blocked.
 | Dashboard | http://localhost:5173 |
 | Backend API | http://localhost:8002 |
 | Rust reference monitor (MCP endpoint) | http://localhost:8766 |
-| Vulnerable mock MCP server | http://localhost:8765 |
+
+The vulnerable mock MCP server has no host port on purpose: only Trishul can reach it.
 
 Open **Attack Simulator** and fire any of the nine attacks to watch each layer's verdict, latency and
 reason. **Tool Approvals** is where new tools are reviewed, and **System Health** shows the live state of
@@ -440,6 +485,7 @@ Stated briefly here; each has evidence and a planned fix in [docs/limitations.md
 - Media detection is shown on two synthetic files, not measured on a corpus.
 - Keys, session buffers and capability nonces are held in memory on a single node.
 - Off-the-shelf MCP clients cannot connect without a token issuer, because every call needs its own token.
+- Trishul cannot stop an agent that has another network route to a tool server.
 
 ## Future scope
 

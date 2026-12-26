@@ -490,3 +490,28 @@ The Settings page is read-only: it shows `GET /api/config`, and changing a value
   in place; the OCR/STT models, the FAISS index and the judge models still need a restart.
 - **Bounds and an audit trail.** Every value needs a safe range, and every change should be written
   to the HMAC audit chain with who changed what, so a weakened setting can't go unnoticed.
+
+## Placement: where Trishul sits, checked from the agent's position (2026-12-27)
+
+Checked in Docker with a raw MCP client on the host, without the LLM judges.
+
+**Fixed: the tool server could be reached around Trishul.** Severity was high. `docker-compose.yml`
+published the mock MCP server on host port 8765. A direct call with a valid token returned the raw
+Unicode-tag attack, with all 92 hidden characters; the same call through Layer 0 was blocked at Layer 1.5.
+The tool server now has no host port and sits on an internal network (`trishul-internal`) shared only with `backend`,
+`core` and the one-shot `certs` container. The same direct call now fails to connect, from the host and
+from a container on the default network. Any other deployment needs an equivalent network rule.
+
+**Rule for every deployment: agents must never be able to reach a tool server directly.** Trishul can only
+enforce a verdict on traffic that goes through it.
+
+**Open: ordinary MCP clients cannot use Layer 0.** Severity: high for adoption. Layer 0 expects a
+capability token scoped to one tool, and only a holder of the core's mTLS client certificate can request
+one (`POST /v1/issue-token`). Measured: no token is refused (`token_missing`), a fixed token is refused on
+its second use (`upstream_refused`, the tool server has seen the nonce) and for any other tool
+(`scope_denied`). Trishul therefore fits custom agents with a token issuer, not off-the-shelf clients.
+
+Planned fix: the agent authenticates to Layer 0 with its own identity, which carries a list of allowed
+tools, and Trishul mints the per-call token after the precheck. The agent then never holds a token that a
+tool server would accept. The allow-list is essential: without it, a tricked agent could ask for any tool
+and be given a token for it.

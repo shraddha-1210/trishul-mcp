@@ -39,6 +39,9 @@ services:
     command: ["python", "tools/make_core_certs.py", "--out", "/certs", "--worker-host", "backend"]
     volumes:
       - core-certs:/certs
+    # Both networks: tools/core_e2e.py and tools/core_latency.py run in this service and compare
+    # Layer 0 with a direct call to the tool server.
+    networks: [default, trishul-internal]
 
   mock-server:
     build:
@@ -50,8 +53,9 @@ services:
       # Capability tokens are verified against the backend's public key (fetched lazily,
       # so start order does not matter).
       TRISHUL_CAPABILITY_KEY_URL: http://backend:8002/api/capability/public-key
-    ports:
-      - "8765:8765"
+    # No host port, private network only: a tool server the agent can reach directly is a way
+    # around Trishul. Agents connect to core (8766).
+    networks: [trishul-internal]
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 2)"]
       interval: 3s
@@ -84,6 +88,7 @@ services:
       # Hugging Face on first start; keep them so later starts are offline and fast.
       - hf-cache:/root/.cache
       - core-certs:/certs:ro
+    networks: [default, trishul-internal]
     ports:
       - "8002:8002"
     healthcheck:
@@ -110,6 +115,7 @@ services:
       context: ./core
     volumes:
       - core-certs:/certs:ro
+    networks: [default, trishul-internal]
     ports:
       - "8766:8766"
     restart: on-failure
@@ -173,6 +179,12 @@ services:
       timeout: 5s
       retries: 30
       start_period: 1200s
+
+networks:
+  # Tool servers live here. internal: no route to the host or the internet; only backend and core
+  # (and the one-shot certs/test container) are also on it.
+  trishul-internal:
+    internal: true
 
 volumes:
   ollama:
