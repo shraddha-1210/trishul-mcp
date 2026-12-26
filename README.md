@@ -418,6 +418,9 @@ before starting. Without it, approvals are disabled and new tools stay blocked.
 | Dashboard | http://localhost:5173 |
 | Backend API | http://localhost:8002 |
 | Rust reference monitor (MCP endpoint) | http://localhost:8766 |
+| HTTPS for agents on other machines | https://localhost:8443/mcp |
+
+The plain HTTP addresses accept connections from this machine only.
 
 The vulnerable mock MCP server has no host port on purpose: only Trishul can reach it.
 
@@ -427,8 +430,13 @@ every component.
 
 ### Connect an agent
 
-Any MCP client that speaks Streamable HTTP and can send a custom header should work. So far this is tested
-with the official MCP Python SDK.
+Any MCP client that speaks Streamable HTTP and can send a custom header should work.
+
+| Client | Tested |
+|---|---|
+| MCP Python SDK, Claude Code | Tool calls work |
+| Claude Desktop | Tool calls work through its `mcp-remote` bridge; not yet tried from the app |
+| Cursor | Connects and loads the tools; tool calls from its chat not yet tried |
 
 1. Set `TRISHUL_ADMIN_TOKEN` and start the stack.
 2. Create a key pair. The private key is needed only by agents that sign their own token requests:
@@ -443,16 +451,37 @@ with the official MCP Python SDK.
    {"name": "my-agent", "public_key": "-----BEGIN PUBLIC KEY-----\n...", "allowed_tools": ["search.query"]}
    ```
 4. Copy the `agent_key` from the reply. It is shown once.
-5. Point the client at Trishul:
+5. Point the client at Trishul. For Cursor (`~/.cursor/mcp.json`):
 
    ```json
    {"mcpServers": {"trishul": {"url": "http://localhost:8766/mcp",
                                "headers": {"Authorization": "Bearer trk_..."}}}}
    ```
 
+   Claude Code needs `"type": "http"` next to `url`. Claude Desktop (`claude_desktop_config.json`) needs a bridge:
+
+   ```json
+   {"mcpServers": {"trishul": {"command": "npx",
+     "args": ["-y", "mcp-remote", "http://localhost:8766/mcp", "--transport", "http-only",
+              "--header", "Authorization:${AUTH}"],
+     "env": {"AUTH": "Bearer trk_..."}}}}
+   ```
+
 A call to any other tool is refused with `tool_not_allowed`. The agent never holds a capability token:
 Trishul creates one for each call. Custom agents can instead sign a request to `POST /api/auth/token`; see
 [docs/implementation.md](docs/implementation.md) §3.10.
+
+**Revoke an agent** (its key stops working on the next call): `POST http://localhost:8002/api/auth/revoke` with
+the admin header and `{"agent_id": "agent-..."}`. `GET /api/auth/agents` lists the registered agents.
+
+**Agents on other machines** use HTTPS:
+
+1. In `.env`, set `TRISHUL_HTTPS_BIND=0.0.0.0` and `TRISHUL_TLS_HOSTS` to the name or IP they will use, then
+   run `docker compose up -d`.
+2. Copy the certificate out with `docker compose cp tls:/tls/ca.pem trishul-ca.pem` and give it to the client.
+   Clients built on Node.js read it from the `NODE_EXTRA_CA_CERTS` environment variable.
+3. Use `https://<that name>:8443/mcp`. Only the agent paths are available there, not the dashboard or the
+   admin endpoints.
 
 ## Tests
 
@@ -517,7 +546,7 @@ Stated briefly here; each has evidence and a planned fix in [docs/limitations.md
   the work.
 - Media detection is shown on two synthetic files, not measured on a corpus.
 - Keys, session buffers and capability nonces are held in memory on a single node.
-- Agent keys are fixed secrets sent over plain HTTP in this setup, with no revoke endpoint yet. OAuth-only clients cannot connect.
+- Agent keys are fixed secrets until they expire or are revoked. OAuth-only clients cannot connect.
 - Trishul cannot stop an agent that has another network route to a tool server.
 
 ## Future scope
@@ -525,7 +554,7 @@ Stated briefly here; each has evidence and a planned fix in [docs/limitations.md
 Nothing in this list is built yet. Items are grouped by what they improve, with the biggest gap first.
 
 **Ready for real deployments**
-- Add TLS on the published ports, a way to revoke agent keys, and OAuth login for clients that need it.
+- Add OAuth login for clients that need it, and logins for the dashboard and administrators.
 - Support several MCP servers behind one gateway. Layer 0 forwards to one server today.
 - Support local stdio MCP servers. Layer 0 speaks Streamable HTTP only.
 - Inspect embedded resources and links in responses, which are blocked today because no layer can read them.

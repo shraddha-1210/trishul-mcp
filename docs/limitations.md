@@ -429,6 +429,8 @@ budget). Still fails closed. Under heavy load (judges busy, Docker builds) OCR c
 - After the network change and agent identities (2026-12-27, judges not running): 16/20
   (core_e2e_20261227_no_judges.txt). The 4 failures are the calls that expect a harmless response to be
   released, which needs a judge vote. Not yet rerun with the judges on.
+- After adding revocation and HTTPS (2026-12-27): 23/23 with a stub judge that always allows
+  (core_e2e_20261227_stub_judge.txt). This checks everything except the judges' own decisions.
 - Core overhead over 16 tool calls: p50 0.032 ms, p95 0.254 ms, p99 1.314 ms (spec: < 0.5 / 1 / 2 ms).
   n is small; not measured under concurrent agent load.
 
@@ -518,13 +520,19 @@ itself (`capability/auth.py`, implementation.md §3.10).
 What remains open:
 
 - **The agent key is a long-lived secret** (30 days by default). Whoever steals it can call that agent's
-  allowed tools through Trishul, and nothing else. There is no revoke endpoint yet: remove the row from
-  the `agents` table, or wait for it to expire.
-- **No TLS on the published ports.** 8766 and 8002 are plain HTTP, so agent keys and the admin token are
-  readable on the network. Put a TLS proxy in front before using this beyond one machine.
+  allowed tools through Trishul, and nothing else, until an administrator revokes it
+  (`POST /api/auth/revoke`). A token already issued at that moment lives out its 30 s.
+- **HTTPS uses a private certificate.** The plain HTTP ports (8766, 8002, 5173) accept connections from this
+  machine only. Other machines use HTTPS on 8443, which offers only `/mcp` and `/api/auth/token`, and each
+  client must be given Trishul's `ca.pem`. The dashboard and admin endpoints are not available remotely.
+  Programs on the same machine can still read or call the plain HTTP ports.
 - **OAuth is not supported.** A client that can only log in with OAuth, and not send a custom header,
   still cannot connect.
-- **Tested with the official MCP SDK client only,** not with Cursor or Claude Desktop themselves.
+- **Client coverage (2026-12-27).** With an isolated stack and a stub judge that always allows:
+  Claude Code 2.1.358 made allowed and refused calls over HTTP and an allowed call over HTTPS;
+  `mcp-remote`, the bridge Claude Desktop uses, made allowed, blocked and refused calls over both;
+  Cursor 3.6.31 connected over HTTP and loaded the 10 tools. Not tested: a tool call from Cursor's chat,
+  Cursor over HTTPS, and the Claude Desktop app itself.
 - **The allow-list is per agent, not per task.** A tricked agent can still misuse a tool on its own list.
 - **`tools/list` is not filtered,** so an agent sees tools it is not allowed to call.
 - Used request nonces are in memory. A backend restart forgets them, but signatures expire after 30 s.

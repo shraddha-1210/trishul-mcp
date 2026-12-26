@@ -656,6 +656,12 @@ register itself or widen its own list.
 |---|---|---|
 | `POST /api/auth/register` | administrator | body `{name, public_key (PEM), allowed_tools, ttl_days}`; returns `agent_id` and `agent_key` (shown once, stored as a SHA-256 hash). Written to the admin HMAC chain first |
 | `POST /api/auth/token` | agent, signed request | body `{agent_id, tool_name, timestamp, nonce, signature}`; returns one 30 s, single-use token |
+| `GET /api/auth/agents` | administrator | registered agents and their allow-lists, never their keys |
+| `POST /api/auth/revoke` | administrator | body `{agent_id, note}`; deletes the registration, so the key and signed requests are refused from the next call. Written to the admin HMAC chain first |
+
+Agents on other machines connect through HTTPS on port 8443 (`docker/tls.conf`), which passes only `/mcp` and
+`/api/auth/token`. The plain HTTP ports are bound to 127.0.0.1. The server certificate comes from
+`tools/make_tls_certs.py`; its CA is separate from the Layer 0 mTLS one.
 
 The signature covers `["trishul-agent-auth-v1", agent_id, tool_name, timestamp, nonce]` as compact ASCII
 JSON (`capability.auth.signing_payload`). It is accepted once, within 30 s of the server clock.

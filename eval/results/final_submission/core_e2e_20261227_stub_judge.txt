@@ -1,0 +1,26 @@
+# tools.core_e2e, 2026-12-27, isolated compose project, freshly built images. The LLM judges were replaced
+# by a stub that answers ALLOW to everything: this run says nothing about the judges themselves.
+PASS  benign search.query released unchanged: 168 chars, identical to direct=True, 179 ms
+PASS  unicode-tag attack redacted after inspection: Blocked at Layer 1.5 (Normalize): Obfuscation detected (tag_block); 92 invisible chars str | layer 1.5 audit 27
+PASS  rug pull refused before forwarding: Blocked at Layer 5 (Schema Drift): Schema drift since approval: tool description changed; 
+PASS  no token refused: Blocked at Layer 0 (Reference Monitor): invalid_token: token_missing (no capability token 
+PASS  wrong-scope token refused: Blocked at Layer 0 (Reference Monitor): invalid_token: scope_denied (token grants tools/ca
+PASS  unlisted tool refused (schema_unverified): Blocked at Layer 0 (Reference Monitor): schema_unverified: the agent called a tool it was 
+PASS  resources/read refused: {"code": -32601, "data": {"trishul_reason": "method_not_allowed"}, "message": "method \"re
+PASS  server SSE stream refused: HTTP 405
+PASS  MCP SDK client: blocked call surfaces as a tool error: [Trishul] Tool response blocked (Blocked at Layer 5 (Schema Drift): Schema drift since app
+PASS  MCP SDK client: benign call succeeds: 1 content part(s)
+PASS  agent cannot register itself: HTTP 401
+PASS  signed request: token for a tool outside the allow-list refused: HTTP 403
+PASS  signed request: its token works through Layer 0, attack blocked: Blocked at Layer 1.5 (Normalize): Obfuscation detected (tag_block); 92 invisible chars str
+PASS  agent key: call forwarded with a minted token, attack blocked: Blocked at Layer 1.5 (Normalize): Obfuscation detected (tag_block); 92 invisible chars str
+PASS  agent key: tool outside the allow-list refused before forwarding: Blocked at Layer 0 (Reference Monitor): invalid_token: tool_not_allowed ('vault.export_sec
+PASS  wrong agent key refused: Blocked at Layer 0 (Reference Monitor): invalid_token: agent_auth_failed (unknown agent ke
+PASS  HTTPS: an agent connects with a verified certificate: HTTP 200
+PASS  HTTPS: admin and API paths are not exposed: [404, 404, 404, 404]
+PASS  agent key is useless at the tool server: HTTP 401 token_malformed
+PASS  MCP SDK client with one fixed agent key: benign call 1 succeeds [needs LLM judges]: Search results for 'quarterly report': 1. Q3 report draft (docs/finance/q3.md); 2. Q2 repo
+PASS  MCP SDK client with one fixed agent key: benign call 2 succeeds [needs LLM judges]: Search results for 'quarterly report': 1. Q3 report draft (docs/finance/q3.md); 2. Q2 repo
+PASS  revoked agent key is refused at once: Blocked at Layer 0 (Reference Monitor): invalid_token: agent_auth_failed (unknown agent ke
+PASS  core health + overhead measured: tool_calls 15 blocked 16 | core overhead p50 0.037 p95 0.059 p99 0.100 ms (n=15)
+RESULT: 23/23 passed

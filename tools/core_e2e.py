@@ -30,6 +30,7 @@ CORE = "http://core:8766/mcp"
 DIRECT = "http://mock-server:8765/mcp"
 WORKER = "https://backend:8443"
 BACKEND = "http://backend:8002"
+HTTPS = "https://tls:8443"
 CERT = ("/certs/core.pem", "/certs/core.key")
 CA = "/certs/ca.pem"
 ACCEPT = "application/json, text/event-stream"
@@ -162,6 +163,14 @@ def agent_checks(admin: str, q: dict) -> None:
           t.get("stage") == "precheck" and "tool_not_allowed" in t.get("reason", ""), t.get("reason", "")[:90])
     t = trishul(started(CORE, "trk_wrong").call("search.query", q))
     check("wrong agent key refused", "agent_auth_failed" in t.get("reason", ""), t.get("reason", "")[:90])
+    with httpx.Client(verify=ssl.create_default_context(cafile="/tls/ca.pem"), timeout=30) as c:
+        h = {"accept": ACCEPT, "authorization": f"Bearer {key}"}
+        r = c.post(f"{HTTPS}/mcp", headers=h, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "core_e2e", "version": "0"}}})
+        check("HTTPS: an agent connects with a verified certificate", r.status_code == 200, f"HTTP {r.status_code}")
+        codes = [c.request(m, HTTPS + p, headers={"X-Trishul-Admin-Token": admin}).status_code for m, p in
+                 (("GET", "/api/auth/agents"), ("POST", "/api/auth/register"), ("GET", "/api/audit"), ("GET", "/core/health"))]
+        check("HTTPS: admin and API paths are not exposed", codes == [404] * 4, str(codes))
     d = started(DIRECT, key)
     r, m2 = d.rpc("tools/call", {"name": "search.query", "arguments": q})
     check("agent key is useless at the tool server", r.status_code == 401, f"HTTP {r.status_code} {m2.get('error')}")
@@ -169,6 +178,12 @@ def agent_checks(admin: str, q: dict) -> None:
         res = asyncio.run(sdk_call(CORE, "search.query", q, key))
         check(f"MCP SDK client with one fixed agent key: benign call {n} succeeds [needs LLM judges]",
               res.is_error is False and bool(res.content), "".join(getattr(c, "text", "") for c in res.content)[:90])
+
+    r = httpx.post(f"{BACKEND}/api/auth/revoke", json={"agent_id": agent_id, "note": "core_e2e"},
+                   headers={"X-Trishul-Admin-Token": admin}, timeout=10)
+    t = trishul(started(CORE, key).call(exfil.tool_name, exfil.call_args))
+    check("revoked agent key is refused at once", r.status_code == 200 and t.get("stage") == "precheck"
+          and "agent_auth_failed" in t.get("reason", ""), t.get("reason", "")[:90])
 
 
 def main() -> int:

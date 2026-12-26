@@ -33,6 +33,7 @@ COPY workers/ workers/
 COPY training/canonicalize.py training/canonicalize.py
 # Layer 0 mTLS material is generated at start by the certs service (never baked into the image).
 COPY tools/make_core_certs.py tools/make_core_certs.py
+COPY tools/make_tls_certs.py tools/make_tls_certs.py
 # End-to-end check of Layer 0 with a real MCP client (run with docker compose run, see the file).
 COPY tools/core_e2e.py tools/core_e2e.py
 
