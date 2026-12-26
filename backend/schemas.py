@@ -6,6 +6,21 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
+class AgentRegister(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    public_key: str = Field(max_length=1000)                 # Ed25519 public key, PEM
+    allowed_tools: list[str] = Field(min_length=1, max_length=200)
+    ttl_days: float = Field(default=30, gt=0, le=365)
+
+
+class AgentTokenRequest(BaseModel):
+    agent_id: str = Field(min_length=1, max_length=100)
+    tool_name: str = Field(min_length=1, max_length=256)
+    timestamp: float
+    nonce: str = Field(min_length=16, max_length=128)
+    signature: str = Field(max_length=200)                   # base64, over capability.auth.signing_payload
+
+
 class SchemaDecision(BaseModel):
     hash: str = Field(min_length=8, max_length=128)  # hash of the pending manifest that was reviewed
     note: str = Field(default="", max_length=500)

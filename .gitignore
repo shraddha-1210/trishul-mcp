@@ -25,6 +25,7 @@ data/reserved/
 # ---- Runtime state
 audit/*.db
 workers/layer5_schema/*.db
+capability/*.db
 *.sqlite
 *.sqlite3
 
@@ -39,6 +40,7 @@ scratchpad/
 *.log
 
 # ---- Secrets
+*.key
 .env
 .env.*
 !.env.example

@@ -37,8 +37,10 @@ from audit import db
 from backend.pipeline import Fetched, ToolContext, run_layer_5, run_layer_6, run_layers
 from backend.schemas import LayerResult
 from capability import keys as capability_keys
+from capability import auth as agent_auth
+from capability import metrics as capability_metrics
 from capability.tokens import ACTION_CALL, DEFAULT_TTL_SECONDS, issue_token
-from capability.verifier import Verifier
+from capability.verifier import Verification, Verifier
 from policy import engine as policy
 from workers.layer6_anomaly import layer as anomaly_layer
 
@@ -59,7 +61,7 @@ class Precheck(BaseModel):
     mcp_session_id: str = Field(min_length=1, max_length=256)
     tool_name: str = Field(min_length=1, max_length=256)
     manifest: dict[str, Any] | None = None     # this tool's entry from the tools/list the agent got
-    token: str | None = None                   # bearer token the agent presented
+    token: str | None = None                   # bearer the agent presented: capability token or agent key
     arguments: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -90,6 +92,7 @@ class Verdict(BaseModel):
     precheck_id: str | None = None
     audit_id: int | None = None
     run_id: str
+    upstream_token: str | None = None          # minted here for an agent-key caller; the core forwards it
 
 
 def create_app(broadcast) -> FastAPI:
@@ -162,7 +165,17 @@ def create_app(broadcast) -> FastAPI:
         await broadcast({"event": "layer_start", "layer": "0", "name": "Reference Monitor",
                          "run_id": run_id, "attack_id": attack_id})
         # ValidateToken (§3.0 step 2), without consuming the nonce: the tool server verifies it too.
-        v = _verifier.verify(req.token, ACTION_CALL, req.tool_name, consume=False)
+        # An agent key (ordinary MCP clients) is checked against the agent's allow-list instead; its
+        # capability token is minted below, once Layers 5 and 6 have passed.
+        agent: agent_auth.Agent | None = None
+        if agent_auth.is_agent_key(req.token):
+            try:
+                agent = await run_in_threadpool(agent_auth.authorize_key, req.token, req.tool_name)
+                v = Verification(True, 200, "ok")
+            except agent_auth.AuthError as e:
+                v = Verification(False, e.status, e.reason, e.detail)
+        else:
+            v = _verifier.verify(req.token, ACTION_CALL, req.tool_name, consume=False)
         if not v.valid:
             l0 = LayerResult(layer="0", name="Reference Monitor", verdict="BLOCK",
                              latency_ms=round((time.perf_counter() - t0) * 1000, 3), input_text="",
@@ -180,6 +193,8 @@ def create_app(broadcast) -> FastAPI:
         trace: list[LayerResult] = []
         for lid, fn in (("5", run_layer_5), ("6", run_layer_6)):
             r = await run_in_threadpool(fn, "", ctx)
+            if agent is not None:
+                r.details["agent_id"] = agent.agent_id     # the audit row names the caller
             results[lid] = r
             trace.append(r)
             await broadcast({"event": "layer_complete", "layer": lid, "name": r.name, "run_id": run_id,
@@ -189,8 +204,12 @@ def create_app(broadcast) -> FastAPI:
                 return await _finish(run_id, ctx, trace, attack_id, (time.perf_counter() - t0) * 1000)
         pid = uuid.uuid4().hex
         _pending[pid] = (time.time(), ctx, results, run_id)
+        minted = None
+        if agent is not None:
+            minted = issue_token(ACTION_CALL, req.tool_name, invocation_id=run_id).token
+            capability_metrics.record_issued()
         return Verdict(decision="ALLOW", reason="precheck passed: forward the call", precheck_id=pid,
-                       run_id=run_id)
+                       run_id=run_id, upstream_token=minted)
 
     @app.post("/v1/inspect", response_model=Verdict)
     async def inspect(req: Inspect) -> Verdict:

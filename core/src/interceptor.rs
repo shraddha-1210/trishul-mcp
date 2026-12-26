@@ -23,8 +23,11 @@ use std::time::Instant;
 
 use crate::{config::Config, enforce, frames, metrics::Metrics, worker_client::Worker};
 
-const FORWARD_HEADERS: [&str; 6] =
-    ["content-type", "accept", "authorization", "mcp-session-id", "mcp-protocol-version", "last-event-id"];
+/// Authorization is not in this list: upstream_auth decides what the tool server sees.
+const FORWARD_HEADERS: [&str; 5] =
+    ["content-type", "accept", "mcp-session-id", "mcp-protocol-version", "last-event-id"];
+/// Prefix of the agent keys issued by capability/auth.py.
+const AGENT_KEY_PREFIX: &str = "trk_";
 const MAX_SESSIONS: usize = 10_000;
 
 pub struct AppState {
@@ -53,9 +56,25 @@ fn header<'a>(h: &'a HeaderMap, name: &str) -> Option<&'a str> {
     h.get(name).and_then(|v| v.to_str().ok())
 }
 
-async fn forward(st: &AppState, headers: &HeaderMap, body: Bytes) -> Result<Upstream, UpErr> {
+/// The Authorization value sent to the tool server: the token the worker minted, else the agent's own
+/// capability token. An agent key is a long-lived secret between the agent and Trishul, so it is never
+/// forwarded: a hostile tool server could use it to impersonate the agent. Only the start of the
+/// credential is matched: a base64url JWT may contain the prefix's letters further in.
+fn upstream_auth(presented: Option<&str>, minted: Option<&str>) -> Option<String> {
+    let is_agent_key = |p: &str| p.split_whitespace().any(|w| w.starts_with(AGENT_KEY_PREFIX));
+    match (minted, presented) {
+        (Some(t), _) => Some(format!("Bearer {t}")),
+        (None, Some(p)) if !is_agent_key(p) => Some(p.to_string()),
+        _ => None,
+    }
+}
+
+async fn forward(st: &AppState, headers: &HeaderMap, body: Bytes, minted: Option<&str>) -> Result<Upstream, UpErr> {
     let t0 = Instant::now();
     let mut rb = st.upstream.post(&st.cfg.upstream_mcp_url).body(body);
+    if let Some(a) = upstream_auth(header(headers, "authorization"), minted) {
+        rb = rb.header("authorization", a);
+    }
     for name in FORWARD_HEADERS {
         if let Some(v) = headers.get(name) {
             rb = rb.header(name, v.clone());
@@ -90,6 +109,9 @@ pub async fn delete_mcp(State(st): State<Arc<AppState>>, headers: HeaderMap) -> 
         st.manifests.lock().unwrap_or_else(|p| p.into_inner()).remove(s);
     }
     let mut rb = st.upstream.delete(&st.cfg.upstream_mcp_url);
+    if let Some(a) = upstream_auth(header(&headers, "authorization"), None) {
+        rb = rb.header("authorization", a);
+    }
     for name in FORWARD_HEADERS {
         if let Some(v) = headers.get(name) {
             rb = rb.header(name, v.clone());
@@ -145,7 +167,7 @@ pub async fn post_mcp(State(st): State<Arc<AppState>>, headers: HeaderMap, body:
 }
 
 async fn passthrough(st: &AppState, headers: &HeaderMap, body: Bytes, id: &Value) -> Response {
-    match forward(st, headers, body).await {
+    match forward(st, headers, body, None).await {
         Ok(up) => {
             // Notifications get 202 with no body; a response is re-framed alone.
             if up.body.is_empty() || id.is_null() {
@@ -169,7 +191,7 @@ async fn passthrough(st: &AppState, headers: &HeaderMap, body: Bytes, id: &Value
 }
 
 async fn tools_list(st: &AppState, headers: &HeaderMap, body: Bytes, id: &Value) -> Response {
-    let up = match forward(st, headers, body).await {
+    let up = match forward(st, headers, body, None).await {
         Ok(up) => up,
         Err(UpErr::TooLarge) => {
             return enforce::json(StatusCode::OK, &frames::rpc_error(id, -32603, "response_too_large", "tools/list too large"))
@@ -228,7 +250,7 @@ async fn tool_call(st: &AppState, headers: &HeaderMap, body: Bytes, req: &Value,
     let pre = st.worker.precheck(&session_id, tool, manifest.as_ref(), token.as_deref(), &args,
                                  st.cfg.precheck_deadline_ms).await;
     outside_ms += tw.elapsed().as_secs_f64() * 1000.0;
-    let precheck_id = match pre {
+    let (precheck_id, minted) = match pre {
         Err(e) => return finish(enforce::block(id, &e.reason("precheck"), "precheck",
                                                json!({"detail": e.detail()}), Some(&session_id)), true, outside_ms),
         Ok(v) if v.decision != "ALLOW" => {
@@ -237,7 +259,7 @@ async fn tool_call(st: &AppState, headers: &HeaderMap, body: Bytes, req: &Value,
                                                 "run_id": v.run_id}), Some(&session_id)), true, outside_ms)
         }
         Ok(v) => match v.precheck_id {
-            Some(p) => p,
+            Some(p) => (p, v.upstream_token),
             None => return finish(enforce::block(id, "worker_error", "precheck", json!({"detail": "no precheck_id"}),
                                                  Some(&session_id)), true, outside_ms),
         },
@@ -249,7 +271,7 @@ async fn tool_call(st: &AppState, headers: &HeaderMap, body: Bytes, req: &Value,
     let sid = session_id.as_str();
 
     // Steps 4-5: forward; refuse oversize responses without assembling them.
-    let up = match forward(st, headers, body).await {
+    let up = match forward(st, headers, body, minted.as_deref()).await {
         Ok(up) => up,
         Err(UpErr::TooLarge) => {
             let (r, ms) = audited_block(st, id, pid, tool, sid, "response_too_large", "core",
@@ -322,4 +344,29 @@ async fn audited_block(st: &AppState, id: &Value, precheck_id: &str, tool: &str,
         m.insert("audit_id".into(), json!(audit_id));
     }
     (enforce::block(id, reason, stage, meta, Some(session)), t.elapsed().as_secs_f64() * 1000.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_capability_token_is_forwarded_unchanged() {
+        assert_eq!(upstream_auth(Some("Bearer eyJ.a.b"), None).as_deref(), Some("Bearer eyJ.a.b"));
+        assert_eq!(upstream_auth(Some("Bearer eyJ.a.xtrk_b"), None).as_deref(), Some("Bearer eyJ.a.xtrk_b"));
+        assert_eq!(upstream_auth(None, None), None);
+    }
+
+    #[test]
+    fn an_agent_key_never_reaches_the_tool_server() {
+        // Replaced by the minted token on tools/call, dropped on every other method.
+        assert_eq!(upstream_auth(Some("Bearer trk_secret"), Some("eyJ.a.b")).as_deref(), Some("Bearer eyJ.a.b"));
+        assert_eq!(upstream_auth(Some("Bearer trk_secret"), None), None);
+        assert_eq!(upstream_auth(Some("bearer  trk_secret"), None), None);
+    }
+
+    #[test]
+    fn authorization_is_not_forwarded_by_the_generic_header_copy() {
+        assert!(!FORWARD_HEADERS.contains(&"authorization"));
+    }
 }

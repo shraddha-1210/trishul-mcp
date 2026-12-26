@@ -23,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from attacks.catalog import ATTACKS
 from attacks.manifests import APPROVED, custom_manifest
 from audit import db
+from capability import auth as agent_auth
 from capability import keys as capability_keys
 from capability import metrics as capability_metrics
 from capability.tokens import ACTION_CALL, DEFAULT_TTL_SECONDS, IssuedToken, issue_token
@@ -36,9 +37,9 @@ from workers.layer5_schema import layer as schema_layer
 from workers.layer6_anomaly import layer as anomaly_layer
 from backend import mcp_client
 from backend.pipeline import Fetched, ToolContext, run_layers
-from backend.schemas import (AttackInfo, SchemaDecision, AuditDetail, AuditPage, AuditVerify, FloodCall,
-                             FloodError, FloodRequest, FloodResponse, LayerResult, Metrics, SimulateRequest,
-                             SimulateResponse, Stats)
+from backend.schemas import (AgentRegister, AgentTokenRequest, AttackInfo, SchemaDecision, AuditDetail,
+                             AuditPage, AuditVerify, FloodCall, FloodError, FloodRequest, FloodResponse,
+                             LayerResult, Metrics, SimulateRequest, SimulateResponse, Stats)
 from workers.layer2a_patterns.layer import DEFAULT_PATTERNS as PATTERN_FILE, load_patterns
 from workers.layer4_judges.layer import MAX_TEXT_CHARS as JUDGE_MAX_CHARS, OLLAMA_URL
 
@@ -48,11 +49,11 @@ CUSTOM_MANIFEST = custom_manifest("Unknown tool (custom text submitted to the si
 
 
 def _require_admin(token: str | None) -> str:
-    """Layer 5 approvals need TRISHUL_ADMIN_TOKEN (the dashboard itself has no login yet). Unset:
-    the approval endpoints are disabled (503), so nobody can approve a tool by default."""
+    """Layer 5 approvals and agent registration need TRISHUL_ADMIN_TOKEN (the dashboard itself has no
+    login yet). Unset: those endpoints are disabled (503), so nobody can use them by default."""
     expected = os.environ.get("TRISHUL_ADMIN_TOKEN", "")
     if not expected:
-        raise HTTPException(503, "tool approval disabled: set TRISHUL_ADMIN_TOKEN on the backend")
+        raise HTTPException(503, "admin actions disabled: set TRISHUL_ADMIN_TOKEN on the backend")
     if not token or not hmac.compare_digest(token.encode(), expected.encode()):
         raise HTTPException(401, "missing or wrong X-Trishul-Admin-Token")
     return "admin"
@@ -542,6 +543,41 @@ def metrics():
 def stats(window_minutes: float | None = Query(None, gt=0)):
     """Aggregates over real audit rows only (seeded demo history excluded)."""
     return {**db.stats(window_minutes), "capability": capability_metrics.snapshot()}
+
+
+@app.post("/api/auth/register", status_code=201)
+def auth_register(body: AgentRegister, x_trishul_admin_token: str | None = Header(default=None)) -> dict:
+    """Register an agent: its public key and the only tools it may ever get a token for. Admin only:
+    an agent that could choose its own allow-list would have none. The registration is written to the
+    admin HMAC chain before it takes effect. agent_key is returned here and never again."""
+    by = _require_admin(x_trishul_admin_token)
+    try:
+        reg = agent_auth.new_registration(body.name, body.public_key, body.allowed_tools, ttl_days=body.ttl_days)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    a = reg.agent
+    db.write_admin_event(actor=by, action="agent_register", tool_name=a.agent_id,
+                         manifest_hash=capability_keys.key_id(capability_keys.load_public_pem(a.public_pem)),
+                         note=f"{a.name}: {', '.join(a.allowed_tools)}"[:500],
+                         details={"allowed_tools": list(a.allowed_tools), "expires_at": a.expires_at})
+    agent_auth.save(reg)
+    log.warning("agent registered: %s (%s), %d allowed tools", a.agent_id, a.name, len(a.allowed_tools))
+    return {"agent_id": a.agent_id, "agent_key": reg.agent_key, "allowed_tools": list(a.allowed_tools),
+            "expires_at": a.expires_at}
+
+
+@app.post("/api/auth/token")
+def auth_token(body: AgentTokenRequest) -> dict:
+    """One capability token for one tool on the agent's allow-list. The agent proves who it is by
+    signing the request (capability.auth.signing_payload)."""
+    try:
+        agent_auth.authorize_signed(body.agent_id, body.tool_name, body.timestamp, body.nonce, body.signature)
+    except agent_auth.AuthError as e:
+        log.warning("agent token refused: %s for %r", e.reason, body.tool_name)
+        raise HTTPException(e.status, {"error": e.reason, "detail": e.detail}) from e
+    t = issue_token(ACTION_CALL, body.tool_name)
+    capability_metrics.record_issued()
+    return {"token": t.token, "resource": t.resource, "expires_at": t.expires_at}
 
 
 @app.get("/api/schema/pending")

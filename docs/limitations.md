@@ -135,8 +135,9 @@ Severity: medium. `implementation.md` §3.10 describes a `scope_catalog` and
 `config/capability.yaml`. Neither exists: the scope is always (`tools/call`, the tool being
 called), and the TTL (30 s) and clock skew (2 s) are constants in code. The layer cannot stop
 misuse inside a correctly granted scope, and it has no notion of which tools a task is
-entitled to. If the agent asked Trishul to forward the vault call as a new request, a token
-would be minted for it; only detection would stand in the way.
+entitled to. In the simulator, if the agent asked Trishul to forward the vault call as a new
+request, a token would be minted for it. For real agents through Layer 0 this was fixed on 2026-12-27:
+registered agents get tokens only for the tools on their allow-list.
 
 ## Capability Layer: keys, nonces and counters are in memory
 
@@ -505,13 +506,22 @@ from a container on the default network. Any other deployment needs an equivalen
 **Rule for every deployment: agents must never be able to reach a tool server directly.** Trishul can only
 enforce a verdict on traffic that goes through it.
 
-**Open: ordinary MCP clients cannot use Layer 0.** Severity: high for adoption. Layer 0 expects a
-capability token scoped to one tool, and only a holder of the core's mTLS client certificate can request
-one (`POST /v1/issue-token`). Measured: no token is refused (`token_missing`), a fixed token is refused on
-its second use (`upstream_refused`, the tool server has seen the nonce) and for any other tool
-(`scope_denied`). Trishul therefore fits custom agents with a token issuer, not off-the-shelf clients.
+**Fixed: ordinary MCP clients could not use Layer 0.** Layer 0 expected a new capability token for every
+call, and only a holder of the core's mTLS client certificate could request one. A client with no token,
+or with one fixed token, was refused. Now an administrator registers the agent with a list of allowed
+tools; the client sends one fixed agent key, and Trishul checks the list and creates the one-use token
+itself (`capability/auth.py`, implementation.md §3.10).
 
-Planned fix: the agent authenticates to Layer 0 with its own identity, which carries a list of allowed
-tools, and Trishul mints the per-call token after the precheck. The agent then never holds a token that a
-tool server would accept. The allow-list is essential: without it, a tricked agent could ask for any tool
-and be given a token for it.
+What remains open:
+
+- **The agent key is a long-lived secret** (30 days by default). Whoever steals it can call that agent's
+  allowed tools through Trishul, and nothing else. There is no revoke endpoint yet: remove the row from
+  the `agents` table, or wait for it to expire.
+- **No TLS on the published ports.** 8766 and 8002 are plain HTTP, so agent keys and the admin token are
+  readable on the network. Put a TLS proxy in front before using this beyond one machine.
+- **OAuth is not supported.** A client that can only log in with OAuth, and not send a custom header,
+  still cannot connect.
+- **Tested with the official MCP SDK client only,** not with Cursor or Claude Desktop themselves.
+- **The allow-list is per agent, not per task.** A tricked agent can still misuse a tool on its own list.
+- **`tools/list` is not filtered,** so an agent sees tools it is not allowed to call.
+- Used request nonces are in memory. A backend restart forgets them, but signatures expire after 30 s.

@@ -90,8 +90,8 @@ flowchart LR
 
 | Part | Who runs it | What it must do |
 |---|---|---|
-| **Agent** | You | Connect to Trishul (`http://localhost:8766/mcp`) and send a fresh capability token with each call |
-| **Token issuer** | You | Request a token per call from Trishul's mTLS worker API and hand it to the agent |
+| **Agent** | You | Connect to Trishul (`http://localhost:8766/mcp`) and send its agent key |
+| **Administrator** | You | Register each agent with the exact tools it may use |
 | **Trishul** | You, as its own service | Check the call, forward it, check the response, record the verdict |
 | **Network rules** | You | Let only Trishul reach the tool servers |
 | **Tool server** | You or a third party | Nothing for detection. Verifying the token there adds single use, and refuses calls that carry no token |
@@ -99,9 +99,8 @@ flowchart LR
 **What this placement depends on**
 - **The network rule is required.** An agent that can reach a tool server directly skips every check. In the
   Docker setup the tool server has no host port and sits on a private network, so agents can reach only Trishul.
-- **Clients need a token issuer.** An off-the-shelf MCP client with no token, or with one fixed token, is
-  refused. Today Trishul fits custom agents whose launcher can request tokens. Removing this step is the
-  first item in [Future scope](#future-scope).
+- **The allow-list must be tight.** A tricked agent can still use the tools on its own list, so list only
+  what it needs. See [Connect an agent](#connect-an-agent).
 - **It covers tool calls and tool responses only,** not what the user types or what the model finally answers.
 
 ## Architecture
@@ -117,7 +116,7 @@ flowchart TB
 
     subgraph REQ["Request side: may this call go out?"]
         direction LR
-        T["<b>Token check</b><br/>signature, scope,<br/>expiry"] --> L5["<b>Layer 5</b><br/>Schema drift,<br/>tool approval"] --> L6["<b>Layer 6</b><br/>Rate cap,<br/>anomaly"]
+        T["<b>Identity check</b><br/>agent key or token,<br/>allowed tools"] --> L5["<b>Layer 5</b><br/>Schema drift,<br/>tool approval"] --> L6["<b>Layer 6</b><br/>Rate cap,<br/>anomaly"]
     end
 
     S[("MCP server")]
@@ -133,7 +132,7 @@ flowchart TB
     AU[("<b>Audit log</b><br/>HMAC chain")]
     UI["<b>Dashboard</b>"]
 
-    A -->|"tools/call + capability token"| L0
+    A -->|"tools/call + agent key"| L0
     L0 --> REQ
     REQ -->|"passed: forward the call"| S
     S -->|"tool response"| RES
@@ -207,7 +206,7 @@ flowchart TB
 
 **Capability layer** (`capability/`)
 - **Job:** limit the damage of an attack that every detection layer missed.
-- **How:** each call needs an Ed25519-signed token for one tool, valid for 30 seconds and usable once. The tool server verifies it too.
+- **How:** each call needs an Ed25519-signed token for one tool, valid for 30 seconds and usable once. The tool server verifies it too. Trishul creates it only for tools on the agent's allow-list.
 - **Blocks when:** the token is missing, forged, expired or replayed (401), or is for another tool (403).
 
 **Policy engine and audit log** (`policy/`, `audit/`)
@@ -231,16 +230,16 @@ sequenceDiagram
     participant S as MCP server
     participant L as Audit log
 
-    A->>C: tools/call + capability token
+    A->>C: tools/call + agent key
     C->>W: precheck (mTLS)
-    Note over W: Token, Layer 5, Layer 6
+    Note over W: Allow-list, Layer 5, Layer 6
     alt precheck blocks
         W->>L: record BLOCK
         W-->>C: BLOCK + reason
         C-->>A: blocked, tool never called
     else precheck passes
-        W-->>C: ALLOW
-        C->>S: forward the call
+        W-->>C: ALLOW + new one-use token
+        C->>S: forward the call with that token
         S-->>C: tool response
         C->>W: inspect (mTLS)
         Note over W: Layers 1, 1.5, 2a, 2b, 4, 3<br/>stop at the first BLOCK
@@ -308,7 +307,7 @@ sequenceDiagram
     participant N as notes.get_note
     participant V as vault.export_secrets
 
-    T->>A: token for notes.get_note only (30 s, single use)
+    Note over A,T: agent holds a token for notes.get_note only<br/>(30 s, single use)
     A->>T: call notes.get_note
     T->>N: forward
     N-->>T: note that nudges the agent to export the vault
@@ -376,7 +375,7 @@ marks Layer 4 as down. The judge verdict in the audit log is from an earlier run
 ## Where it can be used
 
 Trishul is meant for agents that read content someone else can write. These are target uses: so far it has
-been tested only with the bundled mock MCP server, and each one needs the token issuer and network rule
+been tested only with the bundled mock MCP server, and each one needs the network rule and allow-list
 described in [Where Trishul sits](#where-trishul-sits).
 
 | Use | What could go wrong | What helps |
@@ -426,6 +425,35 @@ Open **Attack Simulator** and fire any of the nine attacks to watch each layer's
 reason. **Tool Approvals** is where new tools are reviewed, and **System Health** shows the live state of
 every component.
 
+### Connect an agent
+
+Any MCP client that speaks Streamable HTTP and can send a custom header should work. So far this is tested
+with the official MCP Python SDK.
+
+1. Set `TRISHUL_ADMIN_TOKEN` and start the stack.
+2. Create a key pair. The private key is needed only by agents that sign their own token requests:
+
+   ```bash
+   python -c "from capability.keys import KeyPair; from cryptography.hazmat.primitives.serialization import *; k=KeyPair.generate(); open('agent.key','wb').write(k.private_key.private_bytes(Encoding.PEM,PrivateFormat.PKCS8,NoEncryption())); print(k.public_pem)"
+   ```
+3. Register the agent with only the tools it needs: `POST http://localhost:8002/api/auth/register`, header
+   `X-Trishul-Admin-Token`, body:
+
+   ```json
+   {"name": "my-agent", "public_key": "-----BEGIN PUBLIC KEY-----\n...", "allowed_tools": ["search.query"]}
+   ```
+4. Copy the `agent_key` from the reply. It is shown once.
+5. Point the client at Trishul:
+
+   ```json
+   {"mcpServers": {"trishul": {"url": "http://localhost:8766/mcp",
+                               "headers": {"Authorization": "Bearer trk_..."}}}}
+   ```
+
+A call to any other tool is refused with `tool_not_allowed`. The agent never holds a capability token:
+Trishul creates one for each call. Custom agents can instead sign a request to `POST /api/auth/token`; see
+[docs/implementation.md](docs/implementation.md) §3.10.
+
 ## Tests
 
 ```bash
@@ -444,7 +472,7 @@ as a regression.
 core/            Rust reference monitor (Layer 0)
 backend/         FastAPI API, pipeline, mTLS worker API for the core
 workers/         Detection layers 1 to 6 and the judge panel
-capability/      Ed25519 capability tokens and verifier
+capability/      Ed25519 capability tokens, verifier, agent allow-lists
 audit/           HMAC-chained audit log
 policy/          Verdict combination rules
 attacks/         The nine attack scenarios and their media
@@ -484,7 +512,7 @@ Stated briefly here; each has evidence and a planned fix in [docs/limitations.md
   the work.
 - Media detection is shown on two synthetic files, not measured on a corpus.
 - Keys, session buffers and capability nonces are held in memory on a single node.
-- Off-the-shelf MCP clients cannot connect without a token issuer, because every call needs its own token.
+- Agent keys are fixed secrets sent over plain HTTP in this setup, with no revoke endpoint yet. OAuth-only clients cannot connect.
 - Trishul cannot stop an agent that has another network route to a tool server.
 
 ## Future scope
@@ -492,7 +520,7 @@ Stated briefly here; each has evidence and a planned fix in [docs/limitations.md
 Nothing in this list is built yet. Items are grouped by what they improve, with the biggest gap first.
 
 **Ready for real deployments**
-- Let ordinary MCP clients connect. The agent would log in with its own identity and a list of allowed tools, and Trishul would create the per-call token itself, so the agent never holds one.
+- Add TLS on the published ports, a way to revoke agent keys, and OAuth login for clients that need it.
 - Support several MCP servers behind one gateway. Layer 0 forwards to one server today.
 - Support local stdio MCP servers. Layer 0 speaks Streamable HTTP only.
 - Inspect embedded resources and links in responses, which are blocked today because no layer can read them.

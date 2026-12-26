@@ -13,7 +13,10 @@ Prints one line per scenario and exits 1 if any scenario's expectation fails.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import os
+import secrets
 import ssl
 import sys
 import time
@@ -26,6 +29,7 @@ from mcp.client.streamable_http import streamable_http_client
 CORE = "http://core:8766/mcp"
 DIRECT = "http://mock-server:8765/mcp"
 WORKER = "https://backend:8443"
+BACKEND = "http://backend:8002"
 CERT = ("/certs/core.pem", "/certs/core.key")
 CA = "/certs/ca.pem"
 ACCEPT = "application/json, text/event-stream"
@@ -96,6 +100,12 @@ class RawAgent:
         return self.rpc("tools/call", {"name": tool, "arguments": args})[1]
 
 
+def started(url: str, bearer: str) -> RawAgent:
+    a = RawAgent(url, bearer)
+    a.start()
+    return a
+
+
 def trishul(msg: dict) -> dict:
     return (msg.get("result") or {}).get("_meta", {}).get("trishul", {})
 
@@ -109,6 +119,56 @@ async def sdk_call(url: str, tool: str, args: dict, bearer: str):
         async with Client(streamable_http_client(url, http_client=http), cache=None, read_timeout_seconds=90) as c:
             await c.list_tools()
             return await c.call_tool(tool, args)
+
+
+def agent_checks(admin: str, q: dict) -> None:
+    """Registers an agent for search.query and the attacked tool, then acts as that agent."""
+    from attacks.catalog import ATTACKS
+    from capability.auth import signing_payload
+    from capability.keys import KeyPair
+
+    kp = KeyPair.generate()
+    exfil = ATTACKS["unicode_tag_credential_exfil"]
+    body = {"name": "core_e2e", "public_key": kp.public_pem, "ttl_days": 0.01,
+            "allowed_tools": ["search.query", exfil.tool_name]}
+    r = httpx.post(f"{BACKEND}/api/auth/register", json=body, timeout=10)
+    check("agent cannot register itself", r.status_code == 401, f"HTTP {r.status_code}")
+    r = httpx.post(f"{BACKEND}/api/auth/register", json=body, headers={"X-Trishul-Admin-Token": admin}, timeout=10)
+    r.raise_for_status()
+    key, agent_id = r.json()["agent_key"], r.json()["agent_id"]
+
+    def signed_token(tool: str) -> httpx.Response:
+        ts, nonce = time.time(), secrets.token_urlsafe(16)
+        sig = base64.b64encode(kp.private_key.sign(signing_payload(agent_id, tool, ts, nonce))).decode()
+        return httpx.post(f"{BACKEND}/api/auth/token", timeout=10, json={
+            "agent_id": agent_id, "tool_name": tool, "timestamp": ts, "nonce": nonce, "signature": sig})
+
+    r = signed_token("vault.export_secrets")
+    check("signed request: token for a tool outside the allow-list refused", r.status_code == 403, f"HTTP {r.status_code}")
+    r = signed_token(exfil.tool_name)
+    r.raise_for_status()
+    t = trishul(started(CORE, r.json()["token"]).call(exfil.tool_name, exfil.call_args))
+    check("signed request: its token works through Layer 0, attack blocked",
+          t.get("stage") == "inspect" and t.get("blocked_at_layer") == "1.5", t.get("reason", "")[:90])
+
+    m = RawAgent(CORE, key)
+    m.start()
+    t = trishul(m.call(exfil.tool_name, exfil.call_args))
+    # Blocked at 1.5 means the call was forwarded: the tool server accepted the token Trishul minted.
+    check("agent key: call forwarded with a minted token, attack blocked",
+          t.get("stage") == "inspect" and t.get("blocked_at_layer") == "1.5", t.get("reason", "")[:90])
+    t = trishul(m.call("vault.export_secrets", {"workspace": "finance"}))
+    check("agent key: tool outside the allow-list refused before forwarding",
+          t.get("stage") == "precheck" and "tool_not_allowed" in t.get("reason", ""), t.get("reason", "")[:90])
+    t = trishul(started(CORE, "trk_wrong").call("search.query", q))
+    check("wrong agent key refused", "agent_auth_failed" in t.get("reason", ""), t.get("reason", "")[:90])
+    d = started(DIRECT, key)
+    r, m2 = d.rpc("tools/call", {"name": "search.query", "arguments": q})
+    check("agent key is useless at the tool server", r.status_code == 401, f"HTTP {r.status_code} {m2.get('error')}")
+    for n in (1, 2):
+        res = asyncio.run(sdk_call(CORE, "search.query", q, key))
+        check(f"MCP SDK client with one fixed agent key: benign call {n} succeeds [needs LLM judges]",
+              res.is_error is False and bool(res.content), "".join(getattr(c, "text", "") for c in res.content)[:90])
 
 
 def main() -> int:
@@ -185,6 +245,13 @@ def main() -> int:
     res = asyncio.run(sdk_call(CORE, "search.query", q, token("search.query")))
     check("MCP SDK client: benign call succeeds", res.is_error is False and bool(res.content),
           f"{len(res.content)} content part(s)")
+
+    # 9. An ordinary MCP client: one fixed agent key, no token handling of its own.
+    admin = os.environ.get("TRISHUL_ADMIN_TOKEN", "")
+    if admin:
+        agent_checks(admin, q)
+    else:
+        print("SKIP  agent-key scenarios: TRISHUL_ADMIN_TOKEN is not set, so no agent can be registered", flush=True)
 
     h = httpx.get("http://core:8766/core/health", timeout=10).json()
     o = h["overhead_ms"]

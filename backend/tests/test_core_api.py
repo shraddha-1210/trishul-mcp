@@ -15,6 +15,7 @@ from attacks.payloads import ATTACK1_PAYLOAD
 from backend import core_api
 from backend.main import app, hub
 from capability import keys as capability_keys
+from capability import auth as agent_auth
 from capability.tokens import ACTION_CALL, issue_token
 from capability.verifier import Verifier
 
@@ -26,6 +27,7 @@ def worker(tmp_path, monkeypatch):
     monkeypatch.setenv("TRISHUL_AUDIT_DB", str(tmp_path / "audit.db"))
     monkeypatch.setenv("TRISHUL_SCHEMA_DB", str(tmp_path / "snapshots.db"))
     monkeypatch.setenv("TRISHUL_L6_DB", str(tmp_path / "l6.sqlite"))
+    monkeypatch.setenv("TRISHUL_AUTH_DB", str(tmp_path / "agents.db"))
     with TestClient(app):                       # lifespan: approve manifests, load layers
         with TestClient(core_api.create_app(hub.broadcast)) as w:
             yield w
@@ -65,6 +67,37 @@ def test_precheck_refuses_missing_or_malformed_token(worker, token, expect):
 def test_precheck_refuses_token_for_another_tool(worker):
     v = precheck(worker, token=tok("notes.get_note"))
     assert v["decision"] == "BLOCK" and "scope_denied" in v["reason"]
+
+
+def agent_key(tools) -> str:
+    reg = agent_auth.new_registration("test", capability_keys.KeyPair.generate().public_pem, tools)
+    agent_auth.save(reg)
+    return reg.agent_key
+
+
+def test_agent_key_gets_a_fresh_single_use_token_per_call(worker):
+    k = agent_key([TOOL])
+    a, b = precheck(worker, token=k), precheck(worker, token=k)
+    assert a["decision"] == b["decision"] == "ALLOW"
+    kp = capability_keys.get_keypair()
+    server = Verifier(lambda kid: kp.public_key if kid == kp.kid else None)
+    assert server.verify(a["upstream_token"], ACTION_CALL, TOOL).valid
+    assert server.verify(a["upstream_token"], ACTION_CALL, TOOL).reason == "token_replayed"
+    assert server.verify(b["upstream_token"], ACTION_CALL, TOOL).valid
+    # The key itself is no token, and a caller that brings its own token gets none minted.
+    assert not server.verify(k, ACTION_CALL, TOOL).valid
+    assert precheck(worker, token=tok())["upstream_token"] is None
+
+
+def test_agent_key_mints_nothing_when_the_call_is_refused(worker):
+    k = agent_key(["calendar.get_events"])
+    v = precheck(worker, token=k, tool="notes.get_note")
+    assert v["decision"] == "BLOCK" and "tool_not_allowed" in v["reason"] and v["audit_id"]
+    assert v["upstream_token"] is None
+    v = precheck(worker, token=k, tool="calendar.get_events", manifest=RUG_PULLED_CALENDAR)
+    assert v["blocked_at_layer"] == "5" and v["upstream_token"] is None
+    v = precheck(worker, token="trk_unknown")
+    assert v["decision"] == "BLOCK" and "agent_auth_failed" in v["reason"]
 
 
 def test_precheck_refuses_rug_pulled_manifest_at_layer_5(worker):

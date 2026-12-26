@@ -39,6 +39,9 @@ services:
     command: ["python", "tools/make_core_certs.py", "--out", "/certs", "--worker-host", "backend"]
     volumes:
       - core-certs:/certs
+    environment:
+      # Only for tools/core_e2e.py, which registers a test agent.
+      TRISHUL_ADMIN_TOKEN: ${TRISHUL_ADMIN_TOKEN:-}
     # Both networks: tools/core_e2e.py and tools/core_latency.py run in this service and compare
     # Layer 0 with a direct call to the tool server.
     networks: [default, trishul-internal]
@@ -73,12 +76,14 @@ services:
       TRISHUL_JUDGE_MODEL: ${TRISHUL_JUDGE_MODEL:-llama3.1:8b}
       TRISHUL_AUDIT_DB: /data/trishul_audit.db
       TRISHUL_SCHEMA_DB: /data/snapshots.db
+      # Registered agents and their tool allow-lists (capability/auth.py).
+      TRISHUL_AUTH_DB: /data/agents.db
       # Layer 0 worker API on :8443, mTLS only (backend/core_api.py); reachable only on the
       # compose network (not published to the host).
       TRISHUL_CORE_CERT_DIR: /certs
       TRISHUL_CORE_URL: http://core:8766
       # Layer 5: new tools are held for admin approval (config/layer5.yaml). The approval endpoints
-      # need this token in X-Trishul-Admin-Token; unset (default) = approvals disabled.
+      # and agent registration need this token in X-Trishul-Admin-Token; unset (default) = disabled.
       TRISHUL_ADMIN_TOKEN: ${TRISHUL_ADMIN_TOKEN:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"

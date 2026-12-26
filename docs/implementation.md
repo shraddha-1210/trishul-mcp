@@ -646,6 +646,55 @@ Ed25519 personal; SPIFFE/SPIRE enterprise), `scope_catalog`, `clock_skew_seconds
 
 **Cross-references.** Tests: testing.md §3.10, integration §5.5. Milestone: plan.md §3 M5.
 
+**Agent identities (as built, 2026-12-27; `capability/auth.py`).** Who may be given a token, and for
+which tools. An administrator registers each agent with its Ed25519 public key and an exact-name
+allow-list. The allow-list is the security boundary: a tricked agent can ask for any tool, and is given a
+token only for those on its list. Registration therefore needs `X-Trishul-Admin-Token`; an agent cannot
+register itself or widen its own list.
+
+| Endpoint | Caller | Result |
+|---|---|---|
+| `POST /api/auth/register` | administrator | body `{name, public_key (PEM), allowed_tools, ttl_days}`; returns `agent_id` and `agent_key` (shown once, stored as a SHA-256 hash). Written to the admin HMAC chain first |
+| `POST /api/auth/token` | agent, signed request | body `{agent_id, tool_name, timestamp, nonce, signature}`; returns one 30 s, single-use token |
+
+The signature covers `["trishul-agent-auth-v1", agent_id, tool_name, timestamp, nonce]` as compact ASCII
+JSON (`capability.auth.signing_payload`). It is accepted once, within 30 s of the server clock.
+
+Refusals: 401 `agent_auth_failed` (unknown agent, wrong key or bad signature, not told apart),
+`agent_expired`, `request_expired`, `request_replayed`; 403 `tool_not_allowed`.
+
+An ordinary MCP client can only send a fixed header, so it uses the agent key and never sees a token:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant R as Administrator
+    participant A as Ordinary MCP client
+    participant C as Layer 0 (Rust)
+    participant W as Python workers
+    participant S as MCP server
+
+    R->>W: register: public key + allowed tools
+    W-->>R: agent_id + agent key (shown once)
+    R->>A: put the agent key in the client's config
+    A->>C: tools/call, Bearer agent key
+    C->>W: precheck
+    Note over W: key known and not expired?<br/>tool on the allow-list?<br/>Layer 5, Layer 6
+    alt refused
+        W-->>C: BLOCK (tool_not_allowed, ...)
+        C-->>A: blocked, tool never called
+    else allowed
+        W-->>C: ALLOW + new one-use token
+        C->>S: call with that token, agent key removed
+        S-->>C: response
+        C->>W: inspect
+        W-->>C: verdict
+        C-->>A: response or block reason
+    end
+```
+
+Layer 0 never forwards an agent key, on any method: a hostile tool server could use it to act as the agent.
+
 **Known limitations.** Cannot stop misuse that stays within a correctly granted scope; that case is
 out of scope for detection (plan.md §7) and is the reason scopes are kept minimal.
 

@@ -13,6 +13,9 @@ pub struct Verdict {
     pub precheck_id: Option<String>,
     pub audit_id: Option<i64>,
     pub run_id: String,
+    /// Capability token the worker minted for a caller that presented an agent key.
+    #[serde(default)]
+    pub upstream_token: Option<String>,
 }
 
 /// Why the core could not get a verdict. Every variant is enforced as BLOCK (fail closed).
